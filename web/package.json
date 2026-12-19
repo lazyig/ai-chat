@@ -1,0 +1,33 @@
+{
+  "name": "ai-chat-web",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --tsgo",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@lucide/svelte": "^1.89.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "dompurify": "^3.5.1",
+    "highlight.js": "^11.12.0",
+    "jsdom": "^31.0.1",
+    "katex": "^0.19.1",
+    "marked": "^18.4.1",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output
+/bin/
+/ai-chat
+/server
+/devdb
+web/dist/*
+!web/dist/.gitkeep
+
+# deps / tooling
+web/node_modules/
+# .svelte files transformed by svelte-check --tsgo and its overlay tsconfig
+web/.svelte-check/
+.devdb/
+*.test
+*.out
+coverage.*
+.DS_Store
+.vscode/
+.idea/

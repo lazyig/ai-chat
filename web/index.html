@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Browser toolbar colour; theme-init.js / theme.svelte.ts keep it on the app theme. -->
+    <meta name="theme-color" content="#faf9f5" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>AI Chat</title>
+    <!-- Share links: moves the #secret of /s/{lid} into memory and erases it from the URL. Must stay the first script. -->
+    <script src="/share-init.js"></script>
+    <!-- Applies the saved theme before first paint. A file (not inline) so the CSP needs no 'unsafe-inline'. -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
