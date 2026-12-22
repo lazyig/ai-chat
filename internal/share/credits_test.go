@@ -75,9 +75,11 @@ func TestWeightMatchingOrderAndFallback(t *testing.T) {
 		{"anthropic", "claude-fable-5-20", 10 * CreditUnit, 50 * CreditUnit, false},
 		{"anthropic", "claude-fable-5-3", 10 * CreditUnit, 50 * CreditUnit, false},
 		{"anthropic", "claude-opus-5-5", 4 * CreditUnit, 20 * CreditUnit, false}, // before the generic opus-5 entry
+		{"anthropic", "claude-opus-5-6", 4 * CreditUnit, 20 * CreditUnit, false},
 		{"anthropic", "claude-opus-5-1", 5 * CreditUnit, 25 * CreditUnit, false},
 		{"anthropic", "claude-opus-4-7", 5 * CreditUnit, 25 * CreditUnit, false},
 		{"anthropic", "claude-sonnet-5-5", 2 * CreditUnit, 10 * CreditUnit, false},
+		{"anthropic", "claude-sonnet-5-6", 2 * CreditUnit, 10 * CreditUnit, false},
 		{"anthropic", "claude-sonnet-4-6", 3 * CreditUnit, 15 * CreditUnit, false},
 		{"anthropic", "claude-haiku-5-5", 100_000, 500_000, false},
 		{"anthropic", "claude-haiku-4-5", 1 * CreditUnit, 5 * CreditUnit, false},

@@ -1,10 +1,14 @@
 package api
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"ai-chat/internal/auth"
 )
@@ -72,6 +76,20 @@ func cleanPath(p string) string {
 // PrivacyPath is the privacy policy (web/public/privacy.html): public, so
 // the app's sign-in screen and the Play listing can link to it.
 const PrivacyPath = "/privacy"
+
+// servePrivacy serves the operator's own policy (PRIVACY_FILE) with the
+// headers of the static files.
+func servePrivacy(w http.ResponseWriter, r *http.Request, html []byte) {
+	sum := sha256.Sum256(html)
+	h := w.Header()
+	h.Set("Content-Security-Policy", ContentSecurityPolicy)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(html))
+}
 
 // PublicStaticFiles are the static files served without owner auth (the
 // bundle holds no secrets).

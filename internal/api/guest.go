@@ -61,6 +61,10 @@ func (s *Server) GuestHandler(spa fs.FS) http.Handler {
 		mux.Handle("GET "+f, static)
 	}
 	mux.HandleFunc("GET "+PrivacyPath, func(w http.ResponseWriter, r *http.Request) {
+		if len(s.opts.PrivacyHTML) > 0 {
+			servePrivacy(w, r, s.opts.PrivacyHTML)
+			return
+		}
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = "/privacy.html"
 		static.ServeHTTP(w, r2)

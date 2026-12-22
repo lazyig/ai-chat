@@ -123,6 +123,9 @@ type Options struct {
 	GeneratedTurnMaxBytes int64
 	GeneratedMaxFiles     int
 
+	// PrivacyHTML is served at /privacy instead of the bundled page (nil =
+	// the bundled page).
+	PrivacyHTML []byte
 	// BuildID identifies the SPA build (reported to clients, which show a
 	// reload banner when theirs differs).
 	BuildID string

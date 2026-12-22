@@ -108,7 +108,10 @@ ALLOWED_EMAILS=you@example.com
 ANTHROPIC_API_KEY=...            # and/or GEMINI_API_KEY, OPENAI_COMPAT_ENDPOINTS
 ```
 
-A container image can be built with [ko](https://ko.build) (`.ko.yaml` uses a
+Prebuilt images are published to `ghcr.io/lazyig/ai-chat`
+(see [deployment](docs/deployment.md#prebuilt-image)).
+
+A container image can also be built with [ko](https://ko.build) (`.ko.yaml` uses a
 distroless base):
 
 ```sh

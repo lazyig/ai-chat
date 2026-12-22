@@ -127,6 +127,7 @@ Share links are off by default. See
 | `SHARE_DEV` | `false` | Local development without a gateway. Requires `AUTH_DISABLED=true`. |
 | `ROUTE_HEADER` | `X-AI-Chat-Route` | Route marker header every gateway rule sets (`owner` or `public`). |
 | `ROUTE_HEADER_REQUIRED` | `false` | Owner paths require the marker to be exactly `owner`. |
+| `PRIVACY_FILE` | | HTML file served at `/privacy` instead of the built-in placeholder. Read once at startup; the server refuses to start if it is missing or empty. |
 | `TRUSTED_PROXIES` | | CIDRs or addresses of the reverse proxy. Only from these is the rightmost `X-Forwarded-For` value used as the client IP. No wider than /16 (IPv4) or /32 (IPv6). |
 | `SHARE_MAX_CONCURRENT_STREAMS` | `2` | Guest generations at once; must be below `MAX_CONCURRENT_STREAMS`. |
 | `SHARE_ATTACH_QUOTA_BYTES` | `1GiB` | Storage for all guests; at most `ATTACH_QUOTA_BYTES`. |

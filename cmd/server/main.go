@@ -64,6 +64,18 @@ func run(envFile string) error {
 		slog.Info("share links enabled", "dev", cfg.ShareDev, "route_header_required", cfg.RouteHeaderRequired, "trusted_proxies", len(cfg.TrustedProxies))
 	}
 
+	var privacyHTML []byte
+	if cfg.PrivacyFile != "" {
+		b, err := os.ReadFile(cfg.PrivacyFile)
+		if err != nil {
+			return fmt.Errorf("PRIVACY_FILE: %w", err)
+		}
+		if len(b) == 0 {
+			return fmt.Errorf("PRIVACY_FILE: %s is empty", cfg.PrivacyFile)
+		}
+		privacyHTML = b
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -108,6 +120,7 @@ func run(envFile string) error {
 		return err
 	}
 	apiServer := api.New(store, registry, api.Options{
+		PrivacyHTML:  privacyHTML,
 		AuthDisabled: cfg.AuthDisabled, StaleAfter: cfg.StreamStaleAfter, TitleModel: cfg.TitleModel,
 		ConversationMaxBytes:  cfg.ConversationMaxBytes,
 		MaxConcurrentStreams:  cfg.MaxConcurrentStreams,

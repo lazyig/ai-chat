@@ -503,6 +503,8 @@ func TestFastMode(t *testing.T) {
 	}{
 		{"claude-opus-5-5", true},
 		{"claude-opus-5-5-20261001", true},
+		{"claude-opus-5-6", false},
+		{"claude-sonnet-5-6", false},
 		{"claude-fable-5-2", true},
 		{"claude-fable-5-2-20261109", true},
 		{"claude-fable-5-1", false},

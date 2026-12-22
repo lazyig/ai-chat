@@ -14,6 +14,15 @@ Kubernetes에 의존하지는 않습니다. 인증 리버스 프록시 뒤에서
 - 선택: 첨부용 S3 호환 버킷(MinIO, RustFS, Garage, AWS S3 등). 미리 만들어 두세요.
 - 선택: Anthropic·Google API 키 또는 OpenAI 호환 서버.
 
+## 미리 빌드된 이미지
+
+`main`에 푸시한 커밋이 CI를 통과하면 linux/amd64·arm64 이미지를 게시합니다.
+
+- `main`: `ghcr.io/lazyig/ai-chat:latest`, `:<짧은 커밋>`
+- `v*` 태그: `ghcr.io/lazyig/ai-chat:<태그>`
+
+운영에서는 digest로 고정하세요.
+
 ## 이미지 빌드
 
 `.ko.yaml`은 [ko](https://ko.build)로 `./cmd/server`를 distroless non-root 베이스
@@ -88,8 +97,8 @@ Traefik / Gateway API 기준 경로 구성 요약:
 | `/s/*`, `/api/guest/*`, 정적 파일 | 없음 | `public` | 지움 |
 | 그 밖의 모든 경로 | 있음 | `owner` | 프록시가 설정 |
 
-공개 인스턴스를 운영한다면 `web/public/privacy.html`(`/privacy`로 서빙)을 자신의
-개인정보 처리방침으로 바꾸세요.
+공개 인스턴스를 운영한다면 자신의 개인정보 처리방침 HTML 파일을 `PRIVACY_FILE`로
+지정하세요(`/privacy`로 서빙). 예: ConfigMap을 마운트.
 
 ## 앱 로그인 켜기
 

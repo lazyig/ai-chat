@@ -157,6 +157,9 @@ type Config struct {
 	// (X-AI-Chat-Route; with required, owner paths need exactly "owner").
 	RouteHeader         string
 	RouteHeaderRequired bool
+	// PrivacyFile (PRIVACY_FILE): HTML file served at /privacy instead of the
+	// embedded placeholder ("" = the embedded page).
+	PrivacyFile string
 	// TrustedProxies (TRUSTED_PROXIES): CIDRs whose X-Forwarded-For is used
 	// for the client IP.
 	TrustedProxies []netip.Prefix
@@ -256,6 +259,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		ShareDev:                     boolean("SHARE_DEV"),
 		RouteHeader:                  str("ROUTE_HEADER", "X-AI-Chat-Route"),
 		RouteHeaderRequired:          boolean("ROUTE_HEADER_REQUIRED"),
+		PrivacyFile:                  str("PRIVACY_FILE", ""),
 		ShareMaxConcurrentStreams:    2,
 		ShareAttachQuotaBytes:        1 << 30,
 		ShareConversationMaxBytes:    1 << 20,

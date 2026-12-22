@@ -72,7 +72,7 @@ func TestFromConfig(t *testing.T) {
 		t.Fatalf("providers = %s", got)
 	}
 	r := FromConfig(context.Background(), cfg)
-	if p, m := r.Default(); p != "anthropic" || m != "claude-opus-5-5" {
+	if p, m := r.Default(); p != "anthropic" || m != "claude-opus-5-6" {
 		t.Fatalf("default = %s/%s", p, m)
 	}
 

@@ -18,11 +18,13 @@ import (
 )
 
 // Recommended is the default model for new chats.
-const Recommended = "claude-opus-5-5"
+const Recommended = "claude-opus-5-6"
 
 // StaticModels is the fallback list used until (or whenever) the Models API
 // cannot be reached.
 var StaticModels = []provider.Model{
+	{ID: "claude-opus-5-6", Name: "Claude Opus 5.6"},
+	{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"},
 	{ID: "claude-opus-5-5", Name: "Claude Opus 5.5"},
 	{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"},
 	{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},

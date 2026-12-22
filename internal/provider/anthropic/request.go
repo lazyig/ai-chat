@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -36,6 +37,23 @@ func (p *Provider) CountInput(ctx context.Context, req provider.Request) (int, e
 	}
 	res, err := p.client.Beta.Messages.CountTokens(ctx, sdk.BetaMessageCountTokensParams{Betas: params.Betas},
 		option.WithRequestBody("application/json", body))
+	// Re-sent thinking blocks can be refused here too (on Claude 5.6 a
+	// changed history is a 400 unless block binding says drop_block, and
+	// that is not sent without the thinking parameter). Stream falls back
+	// to text projections then, so count those.
+	if err != nil && len(o.replay.msgs) > 0 && (replayPathError(err) || rawRejected(err)) {
+		slog.WarnContext(ctx, "anthropic: re-sent response content rejected by token counting; counting text", "model", req.Model, "err", p.logErr(err))
+		o.replay = replay{}
+		o.thinking = o.canThink && req.ShowThinking
+		if params, err = p.buildParams(ctx, req, o); err != nil {
+			return 0, err
+		}
+		if body, err = countTokensBody(params); err != nil {
+			return 0, err
+		}
+		res, err = p.client.Beta.Messages.CountTokens(ctx, sdk.BetaMessageCountTokensParams{Betas: params.Betas},
+			option.WithRequestBody("application/json", body))
+	}
 	if err != nil {
 		return 0, p.userError(ctx, err)
 	}

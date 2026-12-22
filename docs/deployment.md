@@ -17,6 +17,16 @@ binary behind an authenticating reverse proxy works.
 - Optional: API keys for Anthropic and/or Google, or OpenAI-compatible
   servers.
 
+## Prebuilt image
+
+Every push to `main` that passes CI publishes a linux/amd64 and linux/arm64
+image:
+
+- `ghcr.io/lazyig/ai-chat:latest` and `:<short commit>` from `main`
+- `ghcr.io/lazyig/ai-chat:<tag>` for `v*` tags
+
+Pin the digest in production.
+
 ## Building an image
 
 `.ko.yaml` builds `./cmd/server` with [ko](https://ko.build) on a distroless,
@@ -97,8 +107,9 @@ A sketch of the routing with Traefik / Gateway API:
 | `/s/*`, `/api/guest/*`, static files | no | `public` | removed |
 | everything else | yes | `owner` | set by the proxy |
 
-If you publish a public instance, replace `web/public/privacy.html` (served
-at `/privacy`) with your own privacy policy.
+If you publish a public instance, set `PRIVACY_FILE` to an HTML file with your
+own privacy policy (served at `/privacy`), for example mounted from a
+ConfigMap.
 
 ## Enabling app sign-in
 

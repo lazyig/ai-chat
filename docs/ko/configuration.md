@@ -124,6 +124,7 @@ ai-chat은 환경 변수로 설정합니다. 시작할 때 dotenv 파일(`-env-f
 | `SHARE_DEV` | `false` | 게이트웨이 없는 로컬 개발용. `AUTH_DISABLED=true`가 필요합니다. |
 | `ROUTE_HEADER` | `X-AI-Chat-Route` | 모든 게이트웨이 규칙이 넣는 경로 표식 헤더(`owner` 또는 `public`). |
 | `ROUTE_HEADER_REQUIRED` | `false` | 소유자 경로는 표식이 정확히 `owner`여야 합니다. |
+| `PRIVACY_FILE` | | 내장 안내 대신 `/privacy`로 서빙할 HTML 파일. 시작할 때 한 번 읽으며, 없거나 비어 있으면 서버가 시작하지 않습니다. |
 | `TRUSTED_PROXIES` | | 리버스 프록시의 CIDR이나 주소. 여기서 온 연결에서만 `X-Forwarded-For`의 가장 오른쪽 값을 클라이언트 IP로 씁니다. IPv4 /16, IPv6 /32보다 넓을 수 없습니다. |
 | `SHARE_MAX_CONCURRENT_STREAMS` | `2` | 게스트 동시 생성 수. `MAX_CONCURRENT_STREAMS`보다 작아야 합니다. |
 | `SHARE_ATTACH_QUOTA_BYTES` | `1GiB` | 게스트 전체 저장 한도. `ATTACH_QUOTA_BYTES` 이하. |

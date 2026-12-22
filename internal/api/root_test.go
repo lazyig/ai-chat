@@ -319,3 +319,14 @@ func TestLimitKeyIPv6Prefix(t *testing.T) {
 		t.Fatal("IPv4 key")
 	}
 }
+
+// PRIVACY_FILE replaces the bundled policy, with the same headers.
+func TestPrivacyOverride(t *testing.T) {
+	s := New(newFakeStore(), provider.NewRegistry(&mock.Provider{}), Options{PrivacyHTML: []byte("<!doctype html><title>own policy</title>")})
+	root, hits := testRoot(t, s, true)
+	w := serve(root, "GET", PrivacyPath, map[string][]string{"X-AI-Chat-Route": {"public"}})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "own policy") || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") ||
+		w.Header().Get("Content-Security-Policy") != ContentSecurityPolicy || w.Header().Get("ETag") == "" || hits.n != 0 {
+		t.Fatalf("privacy override: %d %v %s", w.Code, w.Header(), w.Body.String())
+	}
+}

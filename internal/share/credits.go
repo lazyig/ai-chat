@@ -121,6 +121,7 @@ func DefaultWeights() WeightTable {
 			{Pattern: "anthropic:claude-fable-5-2", Label: "Claude Fable 5.2", InputPerMTok: cr(8, 0), OutputPerMTok: cr(40, 0)},
 			{Pattern: "anthropic:claude-fable-5-2-*", Label: "Claude Fable 5.2", InputPerMTok: cr(8, 0), OutputPerMTok: cr(40, 0)},
 			{Pattern: "anthropic:claude-fable*", Label: "Claude Fable", InputPerMTok: cr(10, 0), OutputPerMTok: cr(50, 0)},
+			{Pattern: "anthropic:claude-opus-5-6*", Label: "Claude Opus 5.6", InputPerMTok: cr(4, 0), OutputPerMTok: cr(20, 0)},
 			{Pattern: "anthropic:claude-opus-5-5*", Label: "Claude Opus 5.5", InputPerMTok: cr(4, 0), OutputPerMTok: cr(20, 0)},
 			{Pattern: "anthropic:claude-opus-5*", Label: "Claude Opus 5.x", InputPerMTok: cr(5, 0), OutputPerMTok: cr(25, 0)},
 			{Pattern: "anthropic:claude-opus-4*", Label: "Claude Opus 4.x", InputPerMTok: cr(5, 0), OutputPerMTok: cr(25, 0)},
