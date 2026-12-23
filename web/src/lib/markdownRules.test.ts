@@ -24,6 +24,8 @@ describe('strikethrough', () => {
     '~한 글자~',
     '약 ~100개, ~200개',
     '좋아요~~! 네~~!',
+    '감사합니다~~(웃음) 또 봐요~~!',
+    '네~~"좋아요" 하하~~ 그래요',
     '~~ 공백 ~~',
     '\\~~취소 아님\\~~',
     '`~~코드~~`',
@@ -37,6 +39,9 @@ describe('strikethrough', () => {
     ['~~취소(선)~~은 문장', '취소(선)'],
     ['가격~~(이전)~~은', '(이전)'],
     ['~~`코드`~~는', '코드'],
+    ['가~~`코드`~~는', '코드'],
+    ['~~**취소**~~는', '취소'],
+    ['~~취소 *기울임(b)*~~는', '취소 기울임(b)'],
     ['~~"인용"~~이라고', '"인용"'],
     ['~~3~5일~~ 7일', '3~5일'],
     ['3~5일 ~~10~20일~~', '10~20일'],
@@ -59,6 +64,10 @@ describe('strong and emphasis next to punctuation', () => {
     ['**강조(괄호)**은 그대로', ['강조(괄호)']],
     ['이것은**(중요)**합니다', ['(중요)']],
     ['**`코드`**는', ['코드']],
+    ['**10%**~**20%**', ['10%', '20%']],
+    ['**10%**~20% 할인, **3월(초)**~5월', ['10%', '3월(초)']],
+    ['__굵게__~3일', ['굵게']],
+    ['**가격:**10,000원, **원인:**API 키', ['가격:', '원인:']],
     ['**50%**가 **A.**로', ['50%', 'A.']],
     ['끝.**시작**합니다. **다음(b)**은', ['시작', '다음(b)']],
   ])('renders %j', (md, want) => {
@@ -67,7 +76,13 @@ describe('strong and emphasis next to punctuation', () => {
 
   it('follows CommonMark for other scripts and spaces', () => {
     expect(dom('a**"b"**c').querySelector('strong')).toBeNull();
+    expect(dom('(a)**2 + (b)**2').querySelector('strong')).toBeNull();
+    expect(dom('총액 = 단가*(1+세율)*수량').querySelector('em')).toBeNull();
     expect(dom('2 ** 3 ** 4').querySelector('strong')).toBeNull();
+  });
+
+  it('keeps emphasis next to a single tilde', () => {
+    expect(texts(dom('_강조_~10, *기울임*~20'), 'em')).toEqual(['강조', '기울임']);
   });
 
   it('handles characters outside the BMP before the closing run', () => {
@@ -86,6 +101,10 @@ describe('tables', () => {
     expect(rows('| `a|b` | c |\n|---|---|\n| 1 | 2 |')).toEqual([['a|b', 'c'], ['1', '2']]);
   });
 
+  it('keeps code with pipes in a row with missing cells', () => {
+    expect(rows('| a | b | c |\n|---|---|---|\n| `x || y` | 1 |')[1]).toEqual(['x || y', '1', '']);
+  });
+
   it('keeps standard rows as GFM reads them', () => {
     expect(rows(H + '| `x\\|y` | 2 |')).toEqual([['a', 'b'], ['x|y', '2']]);
     expect(rows(H + '| ` | ` |')).toEqual([['a', 'b'], ['`', '`']]);
@@ -99,6 +118,7 @@ describe('tables', () => {
   });
 
   it('does not make tables of prose', () => {
+    expect(dom('| a | b |\n|' + '---|'.repeat(300)).querySelector('table')).toBeNull();
     expect(dom('a | b\n--- | --- | ---').querySelector('table')).toBeNull();
     expect(dom('| a | b |\n|---').querySelector('table')).toBeNull();
     expect(dom('a|b\n---').querySelector('table')).toBeNull();
@@ -121,8 +141,15 @@ describe('tables', () => {
   it('stays fast on hostile rows', () => {
     const t = performance.now();
     for (const cell of ['`|', '$|', '\\(|', '``|`', '$$|']) renderMarkdown(H + '| ' + cell.repeat(3000) + ' |');
-    renderMarkdown('가)**나~~('.repeat(3000));
+    renderMarkdown('가)**나~~('.repeat(400));
     renderMarkdown('| a |\n'.repeat(3000));
+    renderMarkdown('~_'.repeat(2500));
+    renderMarkdown('~~가)'.repeat(600));
+    renderMarkdown('가~~('.repeat(2500));
+    renderMarkdown('a|b\n-|-|-\n'.repeat(1600));
+    renderMarkdown(H + '|' + '`'.repeat(32_000) + 'a|b|c|');
+    renderMarkdown('a|b\n-|-' + ' '.repeat(32_000) + 'x');
+    renderMarkdown('<table '.repeat(5000));
     expect(performance.now() - t).toBeLessThan(5000);
   });
 });

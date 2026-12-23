@@ -520,7 +520,7 @@ export function renderMarkdown(src: string, opts: { streaming?: boolean } = {}):
   ctx = c;
   try {
     const html = (marked.parse(src) as string)
-      .replace(/<table(?=[\s>])[^>]*>/gi, '<div class="table-wrap">$&')
+      .replace(/<table(?=[\s>])[^<>]*>/gi, '<div class="table-wrap">$&')
       .replace(/<\/table\s*>/gi, '$&</div>');
     const clean = purify(html);
     const re = new RegExp(`ZQ${c.nonce}X(\\d+)QZ`, 'g');

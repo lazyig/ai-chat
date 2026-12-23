@@ -200,12 +200,16 @@
 .markdown th, .markdown td {
   border: 1px solid var(--border);
   padding: 0.4em 0.75em;
-  overflow-wrap: normal;
+  overflow-wrap: break-word; /* not anywhere: that would shrink the columns to single letters */
   min-width: 4.5em;
   max-width: 28em;
   vertical-align: top;
 }
 .markdown th { background: var(--muted); font-weight: 600; }
+/* Formulas do not wrap: widen the column (the table scrolls) instead of running into the next cell. */
+.markdown :is(th, td):has(.katex) { max-width: none; }
+/* KaTeX boxes are inline-block, which the line of <del> skips. */
+.markdown del .katex { background: linear-gradient(currentColor, currentColor) 0 55% / 100% 1px no-repeat; }
 .markdown img { max-width: 100%; border-radius: 0.5rem; }
 
 .markdown .code-block {
