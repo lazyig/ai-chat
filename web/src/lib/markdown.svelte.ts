@@ -9,6 +9,7 @@ import type katexType from 'katex';
 import { ui } from './state/ui.svelte';
 import { load, save } from './storage';
 import { chunkFailed } from './chunkFailed';
+import { markdownRules } from './markdownRules';
 
 export const mdLibs = $state({ version: 0 });
 
@@ -447,6 +448,8 @@ const marked = new Marked({
   },
 });
 
+marked.use(markdownRules);
+
 const PURIFY_CONFIG = {
   FORBID_TAGS: [
     'style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed',
@@ -517,8 +520,8 @@ export function renderMarkdown(src: string, opts: { streaming?: boolean } = {}):
   ctx = c;
   try {
     const html = (marked.parse(src) as string)
-      .replaceAll('<table>', '<div class="table-wrap"><table>')
-      .replaceAll('</table>', '</table></div>');
+      .replace(/<table(?=[\s>])[^>]*>/gi, '<div class="table-wrap">$&')
+      .replace(/<\/table\s*>/gi, '$&</div>');
     const clean = purify(html);
     const re = new RegExp(`ZQ${c.nonce}X(\\d+)QZ`, 'g');
     return clean.replace(re, (_, i: string) => c.slots[Number(i)] ?? '');
