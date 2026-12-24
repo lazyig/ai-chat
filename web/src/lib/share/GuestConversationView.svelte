@@ -11,7 +11,7 @@
   import ToolCallGroup from '../components/parts/ToolCallGroup.svelte';
   import Sources from '../components/parts/Sources.svelte';
   import { shareApi, ownerAttachmentURL } from './api';
-  import { messageSources, sortedParts } from '../parts';
+  import { displayParts, messageSources } from '../parts';
   import { groupToolCalls } from '../toolGroups';
   import { preloadLibsFor } from '../markdown.svelte';
   import { models } from '../state/models.svelte';
@@ -105,7 +105,7 @@
           <time class="mt-1 text-xs text-muted-foreground" datetime={m.created_at}>{dateTime(m.created_at)}</time>
         </div>
       {:else if m.role === 'assistant'}
-        {@const parts = m.parts?.length ? sortedParts(m.parts) : null}
+        {@const parts = m.parts?.length ? displayParts(m.parts) : null}
         {@const src = messageSources(m.parts)}
         <div class="text-sm">
           {#if parts}

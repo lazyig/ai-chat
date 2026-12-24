@@ -17,7 +17,7 @@
   import Sources from './parts/Sources.svelte';
   import CodeCard from './parts/CodeCard.svelte';
   import GeneratedFiles from './parts/GeneratedFiles.svelte';
-  import { messageSources, messageVisible, sortedParts, textProjection } from '../parts';
+  import { displayParts, messageSources, messageVisible, textProjection } from '../parts';
   import { groupToolCalls } from '../toolGroups';
   import { copyAnswer } from '../copyAnswer';
   import { streamErrorText } from '../errors';
@@ -102,14 +102,15 @@
 
   const visible = $derived(messageVisible(message));
   /**
-   * Assistant parts in order. A text-only row (parts null) renders its
-   * content; parts without any text part but with content (an older
-   * server streamed text without indexes) get the content appended.
+   * Assistant parts in order, adjacent text joined (displayParts). A
+   * text-only row (parts null) renders its content; parts without any text
+   * part but with content (an older server streamed text without indexes)
+   * get the content appended.
    */
   const segments = $derived.by<Part[] | null>(() => {
     const ps = message.parts;
     if (!ps || ps.length === 0) return null;
-    const out = sortedParts(ps);
+    const out = displayParts(ps);
     if (!out.some((p) => p.type === 'text') && message.content) return [...out, { i: Number.MAX_SAFE_INTEGER, type: 'text', text: message.content }];
     return out;
   });

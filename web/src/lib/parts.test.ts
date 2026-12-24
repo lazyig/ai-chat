@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerMarkdown, hasVisibleOutput, mdLinkText, mdURL, messageSources, PartsBuilder, textProjection } from './parts';
+import { answerMarkdown, displayParts, hasVisibleOutput, mdLinkText, mdURL, messageSources, PartsBuilder, textProjection } from './parts';
 import type { Message, Part } from './types';
 
 describe('hasVisibleOutput', () => {
@@ -67,7 +67,38 @@ describe('textProjection', () => {
   });
 });
 
+describe('displayParts', () => {
+  const text = (i: number, t: string): Part => ({ i, type: 'text', text: t });
+  const search = (i: number): Part => ({ i, type: 'tool_call', tool: 'web_search', status: 'done' });
+  const sources = (i: number): Part => ({ i, type: 'sources', web: [{ url: 'https://ex.com', title: 'Ex' }] });
+
+  it('joins text split at citations, also around a sources part, in index order', () => {
+    const parts = [text(4, ' |\n'), text(1, '| a | '), sources(3), { ...text(2, '**1**'), cites: [{ end: 5, web: [0] }] } as Part];
+    expect(displayParts(parts)).toEqual([{ i: 1, type: 'text', text: '| a | **1** |\n' }]);
+    expect(parts.map((p) => p.i)).toEqual([4, 1, 3, 2]); // the message itself is unchanged
+    expect(parts[1]).toEqual(text(1, '| a | '));
+  });
+
+  it('keeps text apart that a tool call, code or thinking separates', () => {
+    const parts = [text(0, 'a'), search(1), sources(2), text(3, 'b'), { i: 4, type: 'thinking', text: 't' } as Part, text(5, 'c'), text(6, 'd')];
+    expect(displayParts(parts).map((p) => (p.type === 'text' ? p.text : p.type))).toEqual(['a', 'tool_call', 'sources', 'b', 'thinking', 'cd']);
+  });
+});
+
 describe('answerMarkdown (응답 복사)', () => {
+  it('keeps a table whose cells carry citations in one piece, with the sources', () => {
+    const t = answerMarkdown({
+      role: 'assistant', content: '', attachments: [],
+      parts: [
+        { i: 0, type: 'text', text: '| a | b |\n|---|---|\n| x | ' },
+        { i: 1, type: 'text', text: '**1**' },
+        { i: 2, type: 'sources', web: [{ url: 'https://ex.com', title: 'Ex' }] },
+        { i: 3, type: 'text', text: ' |\n| y | 2 |' },
+      ],
+    });
+    expect(t).toBe('| a | b |\n|---|---|\n| x | **1** |\n| y | 2 |\n\n출처:\n1. [Ex](<https://ex.com>)');
+  });
+
   it('copies the whole answer: code runs, files and sources, no thinking, no overall cap', () => {
     const parts: Part[] = [
       { i: 0, type: 'thinking', text: 'secret' },

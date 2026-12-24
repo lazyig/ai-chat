@@ -33,6 +33,25 @@ export function sortedParts(parts: Part[]): Part[] {
   return parts.every((p, k) => k === 0 || parts[k - 1].i < p.i) ? parts : [...parts].sort((a, b) => a.i - b.i);
 }
 
+/**
+ * Parts to display, in order, with text that belongs together in one part.
+ * Providers start a new text part at every citation, also inside a table
+ * cell or a bold span, so the Markdown of an answer is only whole once
+ * adjacent text parts are joined (as they are: the parts are the model's
+ * literal output). A sources part after text shows nothing in its place
+ * (see messageSources) and does not end the text. A joined part keeps the
+ * index of its first part and has no `cites`.
+ */
+export function displayParts(parts: Part[]): Part[] {
+  const out: Part[] = [];
+  for (const p of sortedParts(parts)) {
+    const last = out.at(-1);
+    if (last?.type !== 'text' || (p.type !== 'text' && p.type !== 'sources')) out.push(p);
+    else if (p.type === 'text' && p.text) out[out.length - 1] = { i: last.i, type: 'text', text: last.text + p.text };
+  }
+  return out;
+}
+
 const PROJECTION_MAX = 64 << 10;
 const OUTPUT_MAX = 2 << 10;
 
@@ -48,7 +67,7 @@ function cut(s: string, n: number): string {
  */
 export function textProjection(m: Pick<Message, 'content' | 'parts' | 'attachments'> & { role?: Message['role'] }, max = PROJECTION_MAX): string {
   const out: string[] = [];
-  const parts = m.parts ? sortedParts(m.parts) : null;
+  const parts = m.parts ? displayParts(m.parts) : null;
   const generated = m.role === 'assistant';
   const names = new Map((generated ? (m.attachments ?? []) : []).map((a) => [a.id, a.filename]));
   const listed = new Set<string>();
@@ -59,7 +78,6 @@ export function textProjection(m: Pick<Message, 'content' | 'parts' | 'attachmen
   if (!parts) {
     if (m.content.trim()) out.push(m.content.trimEnd());
   } else {
-    const sources: { url: string; title: string }[] = [];
     for (const p of parts) {
       switch (p.type) {
         case 'text':
@@ -77,11 +95,9 @@ export function textProjection(m: Pick<Message, 'content' | 'parts' | 'attachmen
         case 'file':
           fileLine(p.attachment_id);
           break;
-        case 'sources':
-          for (const w of p.web ?? []) if (safeURL(w.url) && !sources.some((s) => s.url === w.url)) sources.push(w);
-          break;
       }
     }
+    const sources = messageSources(sortedParts(m.parts!)).web;
     if (sources.length) out.push('출처:\n' + sources.map((s, k) => `${k + 1}. [${mdLinkText(s.title || s.url)}](${mdURL(s.url)})`).join('\n'));
   }
   for (const a of m.attachments ?? []) {

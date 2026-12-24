@@ -44,6 +44,35 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('text split at citations', () => {
+  const cells = ['| 항목 | A | B |\n|---|---|---|\n| AA 종합 지수 | ', '**64.8**', ' | ', '61.6', ' |\n| Vals 종합 지수 | ', '70.03%', ' | ', '**71.74%**', ' |\n\n끝 ', '~~취소~~', '는 **굵게', '** 끝'];
+  const parts: Message['parts'] = [
+    { i: 0, type: 'tool_call', tool: 'web_search', status: 'done' },
+    { i: 1, type: 'sources', web: [{ url: 'https://ex.com', title: 'Ex' }] },
+    ...cells.map((text, k) => ({ i: k + 2, type: 'text' as const, text })),
+  ];
+
+  it('renders the answer as one document', () => {
+    render({ message: msg({ content: cells.join(''), parts }), isLast: true });
+    expect(target.querySelectorAll('.markdown').length).toBe(1);
+    expect([...target.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ['항목', 'A', 'B'],
+      ['AA 종합 지수', '64.8', '61.6'],
+      ['Vals 종합 지수', '70.03%', '71.74%'],
+    ]);
+    expect($('.markdown > p')?.textContent).toBe('끝 취소는 굵게 끝');
+    expect($('del')?.textContent).toBe('취소');
+    expect([...target.querySelectorAll('.markdown > p strong')].map((e) => e.textContent)).toEqual(['굵게']);
+  });
+
+  it('is still the streaming text after a late sources part (one caret)', () => {
+    render({ message: msg({ status: 'streaming', content: 'ab', parts: [{ i: 0, type: 'text', text: 'a' }, { i: 1, type: 'text', text: 'b' }, { i: 2, type: 'sources', web: [] }] }), isLast: true, busy: true });
+    expect(target.querySelectorAll('.streaming-caret').length).toBe(1);
+    expect($('.streaming-caret')?.textContent?.trim()).toBe('ab');
+    expect($('.caret-only')).toBeNull();
+  });
+});
+
 describe('answer errors', () => {
   it('shows the Korean headline, the server text under 자세히 (owner) and kind actions', () => {
     render({ message: msg({ status: 'error', error: 'Anthropic: the API is overloaded (529)', error_kind: 'overloaded' }), isLast: true, onRegenerate: () => {} });
