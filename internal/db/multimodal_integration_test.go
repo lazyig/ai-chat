@@ -484,6 +484,18 @@ func TestDeletionQueue(t *testing.T) {
 	if err := s.PublishRef(ctx, "00000000-0000-0000-0000-000000000000", TargetGemini, "a", "r", "n", time.Now()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("publish for a missing attachment: %v", err)
 	}
+	exp := time.Now().Add(time.Hour)
+	if err := s.PublishRef(ctx, a.ID, TargetOpenAI, "acct3", "file-old", "", exp); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PublishRef(ctx, a.ID, TargetOpenAI, "acct3", "file-new", "", exp); err != nil {
+		t.Fatal(err)
+	}
+	meta, err := s.GetAttachment(ctx, OwnerScope(), a.ID)
+	if err != nil || meta.OpenAIFileID == nil || *meta.OpenAIFileID != "file-new" ||
+		meta.OpenAIAccount == nil || *meta.OpenAIAccount != "acct3" || meta.OpenAIExpiresAt == nil {
+		t.Fatalf("OpenAI cached reference: %+v, %v", meta, err)
+	}
 	// Deleting the conversation cascades; the trigger queues object + files.
 	if err := s.DeleteConversation(ctx, OwnerScope(), c.ID); err != nil {
 		t.Fatal(err)
@@ -496,7 +508,7 @@ func TestDeletionQueue(t *testing.T) {
 	for _, j := range jobs {
 		got[j.Target+":"+j.Ref] = fmt.Sprint(j.Attempts)
 	}
-	for _, want := range []string{"anthropic:file_1", "anthropic:file_2", "gemini:files/g", "s3:" + a.ObjectKey} {
+	for _, want := range []string{"anthropic:file_1", "anthropic:file_2", "gemini:files/g", "openai:file-old", "openai:file-new", "s3:" + a.ObjectKey} {
 		if got[want] != "1" {
 			t.Errorf("job %s missing or wrong attempts: %v", want, got)
 		}

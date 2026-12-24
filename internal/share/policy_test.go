@@ -73,6 +73,20 @@ func TestDefaultPolicyIsValid(t *testing.T) {
 	}
 }
 
+func TestOpenAIOwnerOnly(t *testing.T) {
+	p := DefaultPolicy("anthropic", "claude-a")
+	p.Models.Allowed = append(p.Models.Allowed, ModelRef{Provider: "openai", Model: "gpt-6.3-astra"})
+	env := testEnv()
+	env.ProviderEnabled = func(string) bool { return true }
+	env.HasModel = func(string, string) bool { return true }
+	for _, purpose := range []string{ForLink, ForTemplate} {
+		_, _, err := Normalize(p.MustJSON(), env, purpose)
+		if err == nil || !strings.Contains(err.Error(), "not available for guests") {
+			t.Fatalf("OpenAI model accepted for %s: %v", purpose, err)
+		}
+	}
+}
+
 func TestNormalizeErrors(t *testing.T) {
 	cases := []struct {
 		name, path string

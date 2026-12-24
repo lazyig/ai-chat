@@ -411,6 +411,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			"pdf_max_bytes":     a.PDFMaxBytes,
 			"text_max_bytes":    a.TextMaxBytes,
 			"file_max_bytes":    a.FileMaxBytes,
+			"media_max_bytes":   s.mediaMaxBytes(),
 			"max_per_message":   a.MaxPerMessage,
 			"message_max_bytes": a.MessageMaxBytes,
 			"mime_types":        blob.MIMETypes,

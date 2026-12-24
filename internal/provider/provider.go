@@ -21,6 +21,8 @@ type Model struct {
 type Capabilities struct {
 	Images          bool `json:"images"`
 	PDF             bool `json:"pdf"`
+	Audio           bool `json:"audio,omitempty"`
+	Video           bool `json:"video,omitempty"`
 	GIF             bool `json:"gif"`
 	ThinkingDisplay bool `json:"thinking_display"`
 	// Efforts lists the app-level effort values ("low", "medium", "high",
@@ -39,7 +41,7 @@ type Capabilities struct {
 	MaxInlineBytes int64 `json:"max_inline_bytes,omitempty"`
 	// MaxFileBytes > 0 caps one attachment (Agent Platform inline: 7 MB).
 	MaxFileBytes int64 `json:"max_file_bytes,omitempty"`
-	// MaxMediaBlocks caps image + document blocks per request (0 = none).
+	// MaxMediaBlocks caps attachment blocks per request (0 = no cap).
 	MaxMediaBlocks int `json:"-"`
 	// MaxTextBytes > 0 caps the text documents of one request below the
 	// server-wide limit (small local models).
@@ -66,6 +68,8 @@ type AttachCaps struct {
 const (
 	AttachImage = "image"
 	AttachPDF   = "pdf"
+	AttachAudio = "audio"
+	AttachVideo = "video"
 	AttachText  = "text"
 	AttachFile  = "file"
 )
@@ -93,6 +97,10 @@ func (c Capabilities) SupportsKind(mime, kind string) bool {
 		return c.Images && c.GIF
 	case "application/pdf":
 		return c.PDF
+	case "audio/wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg":
+		return c.Audio
+	case "video/mp4":
+		return c.Video
 	}
 	return false
 }
@@ -165,7 +173,7 @@ type Attachment struct {
 	ID, MIME, Name string
 	Size           int64
 	Width, Height  int
-	// Kind is AttachImage, AttachPDF, AttachText or AttachFile.
+	// Kind is one of the Attach* constants.
 	Kind string
 	// Container: also upload it into the code execution container (code
 	// execution is on and the model has a separate container,

@@ -724,6 +724,10 @@ func (s *Server) startProvider(pctx context.Context, touch func(), p provider.Pr
 	caps := provider.CapsOf(p, model)
 	set := parseSettings(conv.Settings)
 	g := turn.Guest
+	if g != nil && !share.GuestProviderAllowed(p.ID()) {
+		fail(provider.KindProvider, "this provider is not available for guests")
+		return nil
+	}
 	if g != nil {
 		// Guests: capabilities and settings cut to the policy and guest
 		// enforcement; the reservation decides the tools.

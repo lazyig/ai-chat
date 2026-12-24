@@ -13,6 +13,7 @@ import (
 	"ai-chat/internal/provider/anthropic"
 	"ai-chat/internal/provider/google"
 	"ai-chat/internal/provider/mock"
+	"ai-chat/internal/provider/openai"
 	"ai-chat/internal/provider/openaicompat"
 )
 
@@ -95,6 +96,12 @@ type modelLister interface {
 // (e.g. Agent Platform without credentials) is logged and left out; startup goes on.
 // Each OPENAI_COMPAT_ENDPOINTS entry becomes provider "openai-compat-<name>".
 func FromConfig(ctx context.Context, cfg *config.Config) *provider.Registry {
+	return fromConfig(ctx, cfg, openai.New)
+}
+
+// fromConfig allows OpenAI model-list requests to be isolated in tests without
+// making the official endpoint configurable by the environment.
+func fromConfig(ctx context.Context, cfg *config.Config, newOpenAI func(openai.Options) *openai.Provider) *provider.Registry {
 	r := provider.NewRegistry()
 
 	if cfg.AnthropicAPIKey != "" {
@@ -111,6 +118,10 @@ func FromConfig(ctx context.Context, cfg *config.Config) *provider.Registry {
 	}
 	if p := agentPlatform(ctx, cfg, gopts); p != nil {
 		r.Register(p)
+	}
+	if cfg.OpenAIAPIKey != "" {
+		r.Register(newOpenAI(openai.Options{APIKey: cfg.OpenAIAPIKey, MaxTokens: cfg.OpenAIMaxTokens,
+			WebSearchMaxUses: cfg.WebSearchMaxUses}))
 	}
 	for _, ep := range cfg.OpenAICompat {
 		p := openaicompat.New(openaicompat.Options{Name: ep.Name, BaseURL: ep.BaseURL, APIKey: ep.APIKey, Models: ep.Models, VisionModels: ep.VisionModels})

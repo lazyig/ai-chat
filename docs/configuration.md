@@ -59,6 +59,8 @@ The defaults fit a container with about 320 MiB of memory and
 | `AGENT_PLATFORM_PROJECT` | | Google Cloud project for ADC mode. |
 | `AGENT_PLATFORM_LOCATION` | `global` | Location for ADC mode. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | | Standard ADC service account file (role `roles/aiplatform.user`). `gcloud auth application-default login` and the GCE/GKE metadata server also work. |
+| `OPENAI_API_KEY` | | Enables `openai` (official Responses API, owner only). |
+| `OPENAI_MAX_TOKENS` | provider default | `max_output_tokens` for OpenAI, including reasoning tokens. |
 | `OPENAI_COMPAT_ENDPOINTS` | | JSON array of `{name, base_url, models?, vision_models?, api_key? or api_key_env?}`. Each entry becomes provider `openai-compat-<name>`. `name` is 1 to 40 characters from `[A-Za-z0-9._-]`. `base_url` must not contain credentials, a query or a fragment. `vision_models` entries match exactly or by prefix with a trailing `*`. |
 | `DEFAULT_MODEL` | first provider's recommended model | Model for new chats, as `provider:model`. |
 | `TITLE_MODEL` | cheapest available cloud model | Model for automatic titles, as `provider:model`, or `off`. |
@@ -87,7 +89,7 @@ background. Without storage the UI hides the attachment button.
 | `ATTACH_IMAGE_MAX_BYTES` | `10MiB` | Per image (PNG, JPEG, WebP, GIF). |
 | `ATTACH_PDF_MAX_BYTES` | `32MiB` | Per PDF. |
 | `ATTACH_TEXT_MAX_BYTES` | `2MiB` | Per text or source file. |
-| `ATTACH_FILE_MAX_BYTES` | `32MiB` | Per Office file (xlsx, xls, docx, pptx; used only with code execution). |
+| `ATTACH_FILE_MAX_BYTES` | `32MiB` | Per Office file (xlsx, xls, docx, pptx; used only with code execution) or audio/video file (also capped at 32 MiB). |
 | `ATTACH_TEXT_REQUEST_MAX_BYTES` | `3MiB` | Text documents per request. |
 | `ATTACH_TEXT_CONTEXT_MAX_BYTES` | `256KiB` | With Claude code execution, larger text files go only into the container. |
 | `ATTACH_MAX_PER_MESSAGE` | `10` | Attachments per message (1 to 100). |

@@ -14,7 +14,7 @@ binary behind an authenticating reverse proxy works.
   (see [Authentication](../README.md#authentication)).
 - Optional: an S3-compatible bucket for attachments (MinIO, RustFS, Garage,
   AWS S3, ...). Create the bucket beforehand.
-- Optional: API keys for Anthropic and/or Google, or OpenAI-compatible
+- Optional: API keys for Anthropic, Google and/or OpenAI, or OpenAI-compatible
   servers.
 
 ## Prebuilt image

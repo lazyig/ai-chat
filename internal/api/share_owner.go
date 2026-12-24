@@ -171,7 +171,20 @@ func (s *Server) handlePutShareSettings(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleShareDefaults(w http.ResponseWriter, r *http.Request) {
 	pid, model := s.providers.Default()
-	writeJSON(w, http.StatusOK, map[string]any{"policy": share.DefaultPolicy(pid, model)})
+	if !share.GuestProviderAllowed(pid) {
+		eligible := provider.NewRegistry()
+		for _, p := range s.providers.List() {
+			if share.GuestProviderAllowed(p.ID()) {
+				eligible.Register(p)
+			}
+		}
+		pid, model = eligible.Default()
+	}
+	policy := share.DefaultPolicy(pid, model)
+	if pid == "" || model == "" {
+		policy.Models.Allowed = []share.ModelRef{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"policy": policy})
 }
 
 func (s *Server) handleValidatePolicy(w http.ResponseWriter, r *http.Request) {

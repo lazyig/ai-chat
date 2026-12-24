@@ -38,6 +38,8 @@ func TestParse(t *testing.T) {
 		"OPENAI_COMPAT_ENDPOINTS": `[{"name":"ollama","base_url":"http://localhost:11434/v1","models":["llama3.2"]},{"name":"vllm","base_url":"https://vllm.local/v1","api_key_env":"VLLM_KEY"}]`,
 		"VLLM_KEY":                "secret",
 		"ANTHROPIC_MAX_TOKENS":    "32000",
+		"OPENAI_API_KEY":          "test-key",
+		"OPENAI_MAX_TOKENS":       "16000",
 		"GOOGLE_MAX_TOKENS":       "8192",
 		"DEFAULT_MODEL":           "openai-compat:llama3.2:3b",
 		"AGENT_PLATFORM_AUTH":     "APIKey",
@@ -57,6 +59,9 @@ func TestParse(t *testing.T) {
 	}
 	if len(c.OpenAICompat) != 2 || c.OpenAICompat[0].Models[0] != "llama3.2" || c.OpenAICompat[1].APIKey != "secret" {
 		t.Fatalf("openai compat = %+v", c.OpenAICompat)
+	}
+	if c.OpenAIAPIKey != "test-key" || c.OpenAIMaxTokens != 16000 {
+		t.Fatal("OpenAI settings not loaded")
 	}
 	if c.AnthropicMaxTokens != 32000 || c.GoogleMaxTokens != 8192 {
 		t.Fatalf("max tokens = %d/%d", c.AnthropicMaxTokens, c.GoogleMaxTokens)
@@ -109,6 +114,7 @@ func TestInvalid(t *testing.T) {
 		"no name":          {"OPENAI_COMPAT_ENDPOINTS": `[{"base_url":"http://x"}]`},
 		"bad url":          {"OPENAI_COMPAT_ENDPOINTS": `[{"name":"a","base_url":"ftp://x"}]`},
 		"max tokens":       {"ANTHROPIC_MAX_TOKENS": "-5"},
+		"max tokens oai":   {"OPENAI_MAX_TOKENS": "-1"},
 		"max tokens g":     {"GOOGLE_MAX_TOKENS": "lots"},
 		"max tokens big":   {"GOOGLE_MAX_TOKENS": "3000000000"},
 		"max tokens big a": {"ANTHROPIC_MAX_TOKENS": "1000001"},

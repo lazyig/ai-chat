@@ -17,7 +17,7 @@ single-page app and stores everything in PostgreSQL.
 ## Features
 
 - **Several providers in one UI:** Anthropic Claude, Google Gemini (AI Studio
-  or Gemini Enterprise Agent Platform / Vertex AI), any number of
+  or Gemini Enterprise Agent Platform / Vertex AI), official OpenAI Responses API, any number of
   OpenAI-compatible servers (Ollama, llama.cpp, LM Studio, vLLM, ...), and a
   mock provider for development.
 - **Streaming that survives disconnects:** answers are generated server-side
@@ -48,7 +48,7 @@ single-page app and stores everything in PostgreSQL.
 ```
 browser ──> reverse proxy + OAuth proxy ──> ai-chat (Go, embeds the SPA) ──> PostgreSQL
             (sets X-Auth-Request-Email)        │                          └─> S3-compatible store (optional)
-                                               └─> Anthropic / Google / OpenAI-compatible APIs
+                                               └─> Anthropic / Google / OpenAI / OpenAI-compatible APIs
 ```
 
 ai-chat has **no login of its own**. It trusts an e-mail header set by an
@@ -137,6 +137,7 @@ file; real environment variables win). The most important ones:
 | `ANTHROPIC_API_KEY` | Enables Claude |
 | `GEMINI_API_KEY` | Enables Gemini via AI Studio |
 | `AGENT_PLATFORM_*` | Enables Gemini via Agent Platform (API key or ADC) |
+| `OPENAI_API_KEY` | Enables the official OpenAI Responses API |
 | `OPENAI_COMPAT_ENDPOINTS` | JSON list of OpenAI-compatible servers |
 | `DEFAULT_MODEL`, `TITLE_MODEL` | `provider:model` for new chats / auto titles |
 | `S3_*` | Object storage for attachments (optional) |
@@ -151,7 +152,7 @@ template.
 
 Only configured providers are enabled. They appear in this order:
 `anthropic`, `google-aistudio`, `google-agent-platform`,
-`openai-compat-<name>` (in configuration order), `mock`.
+`openai`, `openai-compat-<name>` (in configuration order), `mock`.
 
 - **Anthropic:** model list from the Models API (cached, with a static
   fallback). Supports adaptive thinking with summaries, effort, fast mode where
@@ -163,6 +164,11 @@ Only configured providers are enabled. They appear in this order:
   (express mode, `AGENT_PLATFORM_API_KEY`) or Application Default Credentials
   (`AGENT_PLATFORM_PROJECT`, `AGENT_PLATFORM_LOCATION`). The old `VERTEX_*`
   names are accepted as deprecated aliases.
+- **OpenAI:** the official Responses API, enabled by `OPENAI_API_KEY`.
+  Select an OpenAI model in the model picker (e.g. `DEFAULT_MODEL=openai:gpt-6.3-astra`).
+  Model-specific capabilities are declared separately from compatible endpoints.
+  OpenAI is owner-only until guest quota enforcement is verified. Existing
+  `OPENAI_COMPAT_ENDPOINTS` settings and conversations are unchanged.
 - **OpenAI-compatible:** a small hand-written client for `/chat/completions`
   streaming. Example:
 
@@ -260,7 +266,7 @@ internal/config     configuration loading and validation
 internal/db         PostgreSQL access and embedded migrations
 internal/googleid   Google ID token verification (app sign-in)
 internal/mcp        MCP client, OAuth, SSRF guard
-internal/provider   provider interface and adapters (anthropic, google, openaicompat, mock)
+internal/provider   provider interface and adapters (anthropic, google, openai, openaicompat, mock)
 internal/share      share-link policies, quotas and credits
 web                 Svelte 5 + Vite + Tailwind single-page app (embedded via go:embed)
 ```

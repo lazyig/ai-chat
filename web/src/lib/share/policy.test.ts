@@ -86,6 +86,13 @@ describe('validatePolicy', () => {
     p.models.default = p.models.allowed[0];
     expect(validatePolicy(p).errors.find((e) => e.path === 'models.allowed')?.message).toContain('20');
   });
+  it('rejects the owner-only OpenAI provider without rejecting compatible servers', () => {
+    const p = valid();
+    p.models.allowed.push({ provider: 'openai-compat-local', model: 'llama' });
+    expect(paths(p)).toEqual([]);
+    p.models.allowed.push({ provider: 'openai', model: 'gpt-6.3-astra' });
+    expect(paths(p)).toContain('models.allowed');
+  });
   it('caps attachments per message by the server limit when known', () => {
     const p = valid();
     p.features.max_attachments_per_message = 8;

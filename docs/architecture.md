@@ -50,6 +50,7 @@ are enabled.
 - `google-agent-platform`: Gemini Enterprise Agent Platform (formerly Vertex
   AI), same SDK with the Vertex backend; API key (express mode) or
   Application Default Credentials.
+- `openai`: official OpenAI Responses API; disabled for guest links.
 - `openai-compat-<name>`: a hand-written client for OpenAI-compatible servers;
   several can be configured.
 - `mock`: fake streaming for development and tests.

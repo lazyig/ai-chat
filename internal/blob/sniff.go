@@ -2,6 +2,7 @@ package blob
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	_ "image/gif"  // DecodeConfig
@@ -17,11 +18,17 @@ import (
 
 // Accepted attachment types.
 const (
-	MIMEPNG  = "image/png"
-	MIMEJPEG = "image/jpeg"
-	MIMEWebP = "image/webp"
-	MIMEGIF  = "image/gif"
-	MIMEPDF  = "application/pdf"
+	MIMEPNG       = "image/png"
+	MIMEJPEG      = "image/jpeg"
+	MIMEWebP      = "image/webp"
+	MIMEGIF       = "image/gif"
+	MIMEPDF       = "application/pdf"
+	MIMEWAV       = "audio/wav"
+	MIMEMP3       = "audio/mpeg"
+	MIMEM4A       = "audio/mp4"
+	MIMEAudioWebM = "audio/webm"
+	MIMEOGG       = "audio/ogg"
+	MIMEMP4       = "video/mp4"
 )
 
 // IsImage reports whether mime is one of the accepted raster types.
@@ -49,6 +56,52 @@ func SniffType(head []byte) string {
 		return MIMEPDF
 	}
 	return ""
+}
+
+// MatchesMedia checks a recording's container signature against the declared
+// type. MP4 and M4A can share ISO BMFF brands; this is a bounded header
+// check, not a codec, track or duration validator. The native media reader
+// validates the full file upstream. Audio/video are never served inline.
+func MatchesMedia(head []byte, mime string) bool {
+	switch mime {
+	case MIMEWAV:
+		return len(head) >= 12 && bytes.Equal(head[:4], []byte("RIFF")) && bytes.Equal(head[8:12], []byte("WAVE"))
+	case MIMEMP3:
+		// ID3 tag or an MPEG audio frame (non-reserved MPEG version and
+		// layer, valid sample-rate and bitrate fields).
+		return len(head) >= 10 && bytes.HasPrefix(head, []byte("ID3")) ||
+			len(head) >= 4 && head[0] == 0xff && head[1]&0xe0 == 0xe0 &&
+				head[1]&0x18 != 0x08 && head[1]&0x06 != 0 && head[2]&0xf0 != 0xf0 && head[2]&0x0c != 0x0c
+	case MIMEM4A, MIMEMP4:
+		// Require a complete ftyp box with a recognized audio/video
+		// brand. Generic isom brands are shared by the two containers.
+		if len(head) < 16 || string(head[4:8]) != "ftyp" {
+			return false
+		}
+		size := int64(binary.BigEndian.Uint32(head[:4]))
+		if size < 16 || size > int64(len(head)) || size%4 != 0 {
+			return false
+		}
+		for i := int64(8); i+4 <= size; i += 4 {
+			if i == 12 { // minor version, not a brand
+				continue
+			}
+			switch string(head[i : i+4]) {
+			case "isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1":
+				return true
+			case "M4A ":
+				if mime == MIMEM4A {
+					return true
+				}
+			}
+		}
+		return false
+	case MIMEAudioWebM:
+		return bytes.HasPrefix(head, []byte{0x1a, 0x45, 0xdf, 0xa3}) && bytes.Contains(head[:min(len(head), 4096)], []byte("webm"))
+	case MIMEOGG:
+		return len(head) >= 27 && bytes.HasPrefix(head, []byte("OggS\x00"))
+	}
+	return false
 }
 
 // Pixel limits (docs/multimodal-design.md 3.1): the server never decodes

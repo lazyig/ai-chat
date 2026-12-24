@@ -47,7 +47,7 @@ func (s *Server) guestResolve(g *guestCtx, reqProvider, reqModel string) func(db
 func (s *Server) guestPlan(content string) func(db.GuestPlanInput) (share.Reservation, error) {
 	return func(in db.GuestPlanInput) (share.Reservation, error) {
 		p := in.Policy
-		if !p.Models.Allows(in.Provider, in.Model) {
+		if !share.GuestProviderAllowed(in.Provider) || !p.Models.Allows(in.Provider, in.Model) {
 			return share.Reservation{}, &share.PolicyError{Field: "model"}
 		}
 		switch {

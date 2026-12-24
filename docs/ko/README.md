@@ -15,7 +15,7 @@ claude.ai를 닮은, 직접 운영하는 1인용 웹 AI 채팅입니다. Go 정�
 ## 기능
 
 - **여러 프로바이더를 한 화면에서:** Anthropic Claude, Google Gemini(AI Studio
-  또는 Gemini Enterprise Agent Platform / 구 Vertex AI), OpenAI 호환 서버
+  또는 Gemini Enterprise Agent Platform / 구 Vertex AI), 공식 OpenAI Responses API, OpenAI 호환 서버
   여러 개(Ollama, llama.cpp, LM Studio, vLLM 등), 개발용 mock 프로바이더.
 - **연결이 끊겨도 이어지는 스트리밍:** 답은 서버에서 생성되며 스트리밍 중에도
   저장됩니다. 탭을 닫거나 네트워크가 끊겨도 답이 멈추거나 사라지지 않습니다.
@@ -41,7 +41,7 @@ claude.ai를 닮은, 직접 운영하는 1인용 웹 AI 채팅입니다. Go 정�
 ```
 브라우저 ──> 리버스 프록시 + OAuth 프록시 ──> ai-chat (Go, SPA 포함) ──> PostgreSQL
             (X-Auth-Request-Email 설정)          │                    └─> S3 호환 저장소 (선택)
-                                                 └─> Anthropic / Google / OpenAI 호환 API
+                                                 └─> Anthropic / Google / OpenAI / OpenAI 호환 API
 ```
 
 ai-chat에는 **자체 로그인이 없습니다.** 앞단 인증 프록시(예: Traefik이나 nginx
@@ -126,6 +126,7 @@ DB 마이그레이션은 바이너리에 포함되어 시작할 때 자동으로
 | `ANTHROPIC_API_KEY` | Claude 사용 |
 | `GEMINI_API_KEY` | AI Studio로 Gemini 사용 |
 | `AGENT_PLATFORM_*` | Agent Platform으로 Gemini 사용(API 키 또는 ADC) |
+| `OPENAI_API_KEY` | 공식 OpenAI Responses API 사용 |
 | `OPENAI_COMPAT_ENDPOINTS` | OpenAI 호환 서버 목록(JSON) |
 | `DEFAULT_MODEL`, `TITLE_MODEL` | 새 대화·자동 제목에 쓸 `provider:model` |
 | `S3_*` | 첨부용 오브젝트 저장소(선택) |
@@ -138,7 +139,7 @@ DB 마이그레이션은 바이너리에 포함되어 시작할 때 자동으로
 ### 프로바이더
 
 설정된 프로바이더만 켜지며 이 순서로 보입니다: `anthropic`,
-`google-aistudio`, `google-agent-platform`, `openai-compat-<name>`(설정 순서),
+`google-aistudio`, `google-agent-platform`, `openai`, `openai-compat-<name>`(설정 순서),
 `mock`.
 
 - **Anthropic:** Models API에서 모델 목록을 가져옵니다(캐시, 실패 시 정적 목록).
@@ -151,6 +152,10 @@ DB 마이그레이션은 바이너리에 포함되어 시작할 때 자동으로
   `AGENT_PLATFORM_API_KEY`) 또는 Application Default Credentials
   (`AGENT_PLATFORM_PROJECT`, `AGENT_PLATFORM_LOCATION`). 예전 `VERTEX_*`
   변수도 별칭으로 받습니다.
+- **OpenAI:** `OPENAI_API_KEY`로 공식 Responses API를 사용합니다.
+  모델 목록에서 선택하거나 `DEFAULT_MODEL=openai:gpt-6.3-astra`로 설정할 수 있습니다.
+  모델별 지원 기능을 구분하며 게스트 사용량 제한을 검증하기 전에는 소유자만
+  사용할 수 있습니다. 기존 호환 서버 설정과 대화는 그대로 유지됩니다.
 - **OpenAI 호환:** `/chat/completions` 스트리밍을 직접 구현한 작은 클라이언트입니다.
 
   ```sh
@@ -241,7 +246,7 @@ internal/config     설정 읽기와 검증
 internal/db         PostgreSQL 접근과 내장 마이그레이션
 internal/googleid   Google ID 토큰 검증(앱 로그인)
 internal/mcp        MCP 클라이언트, OAuth, SSRF 방어
-internal/provider   프로바이더 인터페이스와 어댑터(anthropic, google, openaicompat, mock)
+internal/provider   프로바이더 인터페이스와 어댑터(anthropic, google, openai, openaicompat, mock)
 internal/share      공유 링크 정책, 한도, 크레딧
 web                 Svelte 5 + Vite + Tailwind SPA (go:embed로 포함)
 ```

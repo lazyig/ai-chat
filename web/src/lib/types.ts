@@ -163,6 +163,8 @@ export interface ConversationDetail {
 export interface ModelCaps {
   images: boolean;
   pdf: boolean;
+  audio?: boolean;
+  video?: boolean;
   gif: boolean;
   thinking_display: boolean;
   efforts: string[];
@@ -192,6 +194,7 @@ export interface Limits {
   /** One text/code file and one office file (absent from older servers). */
   text_max_bytes?: number;
   file_max_bytes?: number;
+  media_max_bytes?: number;
   max_per_message: number;
   message_max_bytes: number;
   mime_types: string[];

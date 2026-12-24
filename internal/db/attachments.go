@@ -31,6 +31,7 @@ const (
 	TargetS3        = "s3"
 	TargetAnthropic = "anthropic"
 	TargetGemini    = "gemini"
+	TargetOpenAI    = "openai"
 )
 
 var (
@@ -58,17 +59,22 @@ type AttachmentMeta struct {
 	GeminiFileURI      *string    `json:"-"`
 	GeminiAccount      *string    `json:"-"`
 	GeminiExpiresAt    *time.Time `json:"-"`
+	OpenAIFileID       *string    `json:"-"`
+	OpenAIAccount      *string    `json:"-"`
+	OpenAIExpiresAt    *time.Time `json:"-"`
 }
 
 const attachCols = `a.id::text, a.kind, a.object_key, a.filename, a.mime_type, a.size_bytes, a.width, a.height,
 	a.anthropic_file_id, a.anthropic_account, a.anthropic_expires_at,
-	a.gemini_file_name, a.gemini_file_uri, a.gemini_account, a.gemini_expires_at`
+	a.gemini_file_name, a.gemini_file_uri, a.gemini_account, a.gemini_expires_at,
+	a.openai_file_id, a.openai_account, a.openai_expires_at`
 
 func scanAttachment(r pgx.Row, extra ...any) (AttachmentMeta, error) {
 	var a AttachmentMeta
 	dst := append(extra, &a.ID, &a.Kind, &a.ObjectKey, &a.Filename, &a.MimeType, &a.SizeBytes, &a.Width, &a.Height,
 		&a.AnthropicFileID, &a.AnthropicAccount, &a.AnthropicExpiresAt,
-		&a.GeminiFileName, &a.GeminiFileURI, &a.GeminiAccount, &a.GeminiExpiresAt)
+		&a.GeminiFileName, &a.GeminiFileURI, &a.GeminiAccount, &a.GeminiExpiresAt,
+		&a.OpenAIFileID, &a.OpenAIAccount, &a.OpenAIExpiresAt)
 	err := r.Scan(dst...)
 	return a, err
 }
@@ -462,6 +468,8 @@ func (s *Store) PublishRef(ctx context.Context, id, target, account, ref, name s
 			q = `SELECT anthropic_file_id, anthropic_account FROM attachments WHERE id = $1 FOR UPDATE`
 		case TargetGemini:
 			q = `SELECT gemini_file_name, gemini_account FROM attachments WHERE id = $1 FOR UPDATE`
+		case TargetOpenAI:
+			q = `SELECT openai_file_id, openai_account FROM attachments WHERE id = $1 FOR UPDATE`
 		default:
 			return fmt.Errorf("unknown provider file target %q", target)
 		}
@@ -469,10 +477,14 @@ func (s *Store) PublishRef(ctx context.Context, id, target, account, ref, name s
 			return notFound(err)
 		}
 		var err error
-		if target == TargetAnthropic {
+		switch target {
+		case TargetAnthropic:
 			_, err = tx.Exec(ctx, `UPDATE attachments SET anthropic_file_id = $2, anthropic_account = $3, anthropic_expires_at = $4 WHERE id = $1`,
 				id, ref, account, expires)
-		} else {
+		case TargetOpenAI:
+			_, err = tx.Exec(ctx, `UPDATE attachments SET openai_file_id = $2, openai_account = $3, openai_expires_at = $4 WHERE id = $1`,
+				id, ref, account, expires)
+		case TargetGemini:
 			_, err = tx.Exec(ctx, `UPDATE attachments SET gemini_file_name = $2, gemini_file_uri = $3, gemini_account = $4, gemini_expires_at = $5 WHERE id = $1`,
 				id, name, ref, account, expires)
 		}

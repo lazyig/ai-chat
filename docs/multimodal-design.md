@@ -117,6 +117,26 @@ Remote MCP tools are exposed to every provider through two functions,
 owner's approval for up to 10 minutes. A turn may make at most 25 tool round
 trips. Guests never get connectors.
 
+## Native audio and video inputs
+
+The OpenAI Responses adapter can accept native recordings on GPT-6.3 Astra
+only. Supported audio containers are WAV, MP3, M4A, audio WebM, and Ogg;
+video uploads use MP4. Raw PCM needs sample-rate metadata and is not
+accepted. The media limit is `ATTACH_FILE_MAX_BYTES` (default 32 MiB), capped
+at 32 MiB, and the existing per-message and storage limits also apply.
+The browser rejects audio longer than 20 minutes when its duration metadata
+is readily available, without decoding or transcoding the recording. Uploads
+check container signatures but do not decode recordings on the app server.
+The OpenAI adapter caps each attachment at 32 MiB, matching the default app
+file limit. OpenAI validates codecs and duration (including recordings
+whose duration the browser could not read), and the aggregate decoded audio budget (64 MiB, including audio
+read from video). A short compressed upload can still exceed the decoded
+budget; split it into shorter clips or start a new conversation. See the
+[OpenAI audio](https://developers.openai.com/api/docs/guides/audio-understanding)
+and [video](https://developers.openai.com/api/docs/guides/tools-video-understanding)
+guides. Audio and video are only served as authenticated downloads and are
+not available to guests.
+
 ## Streaming protocol
 
 A turn request (`send`, `regenerate`, `edit`) answers with SSE events:

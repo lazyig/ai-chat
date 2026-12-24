@@ -9,7 +9,7 @@
 
 import type { ModelCaps } from './types';
 
-export type AttachKind = 'image' | 'pdf' | 'text' | 'file';
+export type AttachKind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'file';
 
 export const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -23,6 +23,12 @@ const TYPES: [string, AttachKind, string[]][] = [
   ['image/webp', 'image', ['webp']],
   ['image/gif', 'image', ['gif']],
   ['application/pdf', 'pdf', ['pdf']],
+  ['audio/wav', 'audio', ['wav']],
+  ['audio/mpeg', 'audio', ['mp3']],
+  ['audio/mp4', 'audio', ['m4a']],
+  ['audio/webm', 'audio', ['webm']],
+  ['audio/ogg', 'audio', ['ogg']],
+  ['video/mp4', 'video', ['mp4']],
   ['text/plain', 'text', ['txt', 'text', 'log', 'ini', 'cfg', 'conf', 'env', 'properties', 'gitignore', 'dockerfile', 'makefile']],
   ['text/csv', 'text', ['csv']],
   ['text/tab-separated-values', 'text', ['tsv', 'tab']],
@@ -87,8 +93,8 @@ export function typeByExtension(name: string): string {
 }
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-/** Types recognized by their MIME type or magic bytes (images, PDF). */
-export const MEDIA_TYPES = [...IMAGE_TYPES, 'application/pdf'];
+/** Media recognized by MIME type (images and PDF also by magic bytes). */
+export const MEDIA_TYPES = [...IMAGE_TYPES, 'application/pdf', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/ogg', 'video/mp4'];
 
 const EXT_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -97,6 +103,12 @@ const EXT_TYPES: Record<string, string> = {
   webp: 'image/webp',
   gif: 'image/gif',
   pdf: 'application/pdf',
+  wav: 'audio/wav',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  // WebM can contain video; accept it only with the explicit audio MIME.
+  mp4: 'video/mp4',
 };
 
 /**
@@ -108,9 +120,11 @@ const EXT_TYPES: Record<string, string> = {
 export function fileType(f: { type: string; name?: string }): string {
   const byExt = typeByExtension(f.name ?? '');
   if (byExt) return byExt;
-  const t = f.type.toLowerCase();
+  const t = f.type.toLowerCase().split(';', 1)[0].trim();
   if (MEDIA_TYPES.includes(t)) return t;
   if (t === 'image/jpg') return 'image/jpeg';
+  if (t === 'audio/x-wav' || t === 'audio/wave') return 'audio/wav';
+  if (t === 'audio/x-m4a') return 'audio/mp4';
   if (t && t !== 'application/octet-stream') return '';
   const ext = (f.name ?? '').toLowerCase().split('.').pop() ?? '';
   return EXT_TYPES[ext] ?? '';
@@ -145,8 +159,65 @@ export async function resolveType(f: Blob & { name?: string }): Promise<string> 
   return fileType(f);
 }
 
+/** One recording may be up to 20 minutes in the Responses API. */
+export const MAX_AUDIO_SECONDS = 20 * 60;
+
+/**
+ * Read local audio metadata if the browser knows the codec. This is a
+ * best-effort preflight, not a decoder or a security boundary: the upstream
+ * API validates the actual duration. An unreadable file, or a browser slow
+ * to produce metadata, must not prevent attaching otherwise valid audio.
+ */
+export async function audioDuration(file: Blob, mime: string): Promise<number | null> {
+  if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+  const audio = document.createElement('audio');
+  if (!audio.canPlayType(mime)) return null;
+  let url: string;
+  try {
+    url = URL.createObjectURL(new Blob([file], { type: mime }));
+  } catch {
+    return null;
+  }
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      audio.removeEventListener('loadedmetadata', finish);
+      audio.removeEventListener('error', finish);
+      const duration = audio.duration;
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(duration) && duration >= 0 ? duration : null);
+    };
+    const timer = setTimeout(finish, 2000);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', finish);
+    audio.addEventListener('error', finish);
+    try {
+      audio.src = url;
+    } catch {
+      finish();
+    }
+  });
+}
+
 /** `accept` value of the file pickers: the types and every extension. */
-export const ACCEPT = [...TYPES.map(([m]) => m), ...TYPES.flatMap(([, , e]) => e.map((x) => '.' + x))].join(',');
+function acceptTypes(types: typeof TYPES): string {
+  return [...types.map(([m]) => m), ...types.flatMap(([, , e]) => e.map((x) => '.' + x))].join(',');
+}
+export const ACCEPT = acceptTypes(TYPES);
+
+/** Keep the existing picker behavior for documents, but offer native audio
+ * and video only on models that can consume them. Guest MIME policy also
+ * limits the file picker. Existing draft/history attachments still receive
+ * a warning when changing to a model that cannot consume them.
+ */
+export function modelAccept(caps: ModelCaps | null, allowed?: readonly string[] | null): string {
+  return acceptTypes(TYPES.filter(([mime, kind]) =>
+    (!allowed?.length || allowed.includes(mime)) &&
+    (kind !== 'audio' || !!caps?.audio) &&
+    (kind !== 'video' || !!caps?.video),
+  ));
+}
 
 /** Short label for a file chip ("CSV", "XLSX"), at most 5 characters. */
 export function extLabel(name: string, mime = ''): string {
@@ -166,10 +237,10 @@ export function iconKind(mime: string): 'sheet' | 'code' | 'doc' {
 }
 
 /** Short Korean name of the accepted kinds, for error messages. */
-export const ACCEPTED_LABEL = '이미지, PDF, 텍스트·코드 파일, 엑셀·워드·파워포인트';
+export const ACCEPTED_LABEL = '이미지, PDF, 오디오, MP4 동영상, 텍스트·코드 파일, 엑셀·워드·파워포인트';
 
 /** Short Korean names of the kinds, in the attach button's tooltip. */
-const KIND_LABEL: Record<AttachKind, string> = { image: '이미지', pdf: 'PDF', text: '텍스트·코드', file: '오피스 파일' };
+const KIND_LABEL: Record<AttachKind, string> = { image: '이미지', pdf: 'PDF', audio: '오디오', video: '동영상', text: '텍스트·코드', file: '오피스 파일' };
 
 /**
  * Tooltip of the attach button: the kinds this model can use now, from the
@@ -178,13 +249,15 @@ const KIND_LABEL: Record<AttachKind, string> = { image: '이미지', pdf: 'PDF',
  * Office files count only with code execution on; when the model could
  * take them, a second line says so. Unknown caps: just "파일 첨부".
  */
-export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, allowed: readonly string[] | null | undefined = []): string {
+export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, allowed: readonly string[] | null | undefined = [], mediaMaxBytes?: number): string {
   if (!caps) return '파일 첨부';
   const offered = (k: AttachKind) => TYPES.some(([m, kind]) => kind === k && (!allowed?.length || allowed.includes(m)));
   const office = offered('file') && caps.code_execution && !!caps.attach?.container_files;
   const usable: Record<AttachKind, boolean> = {
     image: caps.images,
     pdf: caps.pdf,
+    audio: !!caps.audio,
+    video: !!caps.video,
     // Older servers do not report text support: text files go to every model.
     text: caps.attach?.text !== false,
     file: office && codeExecution,
@@ -192,5 +265,9 @@ export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, al
   const kinds = (Object.keys(KIND_LABEL) as AttachKind[]).filter((k) => usable[k] && offered(k));
   const lines = [kinds.length ? `파일 첨부 (${kinds.map((k) => KIND_LABEL[k]).join(', ')})` : '파일 첨부'];
   if (office && !codeExecution) lines.push('오피스 파일은 코드 실행을 켜면 첨부할 수 있습니다');
+  if (kinds.includes('audio')) lines.push('오디오는 최대 20분');
+  if ((kinds.includes('audio') || kinds.includes('video')) && mediaMaxBytes) {
+    lines.push(`오디오·동영상은 파일당 최대 ${Number((mediaMaxBytes / (1 << 20)).toFixed(1))}MB`);
+  }
   return lines.join('\n');
 }

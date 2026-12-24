@@ -6,6 +6,11 @@ import (
 	"ai-chat/internal/provider"
 )
 
+// GuestProviderAllowed reports whether a provider can participate in guest
+// quota enforcement. The official OpenAI Responses adapter is owner-only
+// until its input, output, tool and media usage bounds are established.
+func GuestProviderAllowed(providerID string) bool { return providerID != "openai" }
+
 // Guest tools.
 const (
 	ToolWebSearch     = "web_search"
@@ -112,6 +117,8 @@ func GuestCaps(p Policy, providerID string, caps provider.Capabilities) provider
 	c.Images = caps.Images && f.AllowsAttachment(AttachImage)
 	c.GIF = c.Images && caps.GIF
 	c.PDF = caps.PDF && f.AllowsAttachment(AttachPDF)
+	// Native audio/video input is not yet covered by guest cost bounds.
+	c.Audio, c.Video = false, false
 	c.Attach.Text = caps.Attach.Text && f.AllowsAttachment(AttachText)
 	c.Attach.ContainerFiles = caps.Attach.ContainerFiles && t.CodeExecution && f.AllowsAttachment(AttachOffice)
 	return c

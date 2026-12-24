@@ -27,14 +27,14 @@ import (
 //
 //	POST /api/attachments?name=<file name>&conversation_id=<uuid, optional>
 //	  Content-Type: an accepted type (blob.MIMETypes: images, PDF, text and
-//	  source code, xlsx/xls/docx/pptx)
+//	  source code, xlsx/xls/docx/pptx, audio and MP4 video)
 //	  Content-Length: <required>, X-AI-Chat-Upload: 1, body = the raw file
 //	  -> 201 {"id","filename","mime_type","size_bytes","width","height"}
 //	GET|HEAD /api/attachments/{id}[?download=1]   (Range supported)
 //
 // Uploads stream into a single S3 PUT of the declared length (no temp file,
 // no multipart). The server never decodes pixels: it checks the magic bytes
-// against the declared type and reads image dimensions from the first
+// against the declared type (recordings: container signatures) and reads image dimensions from the first
 // 256 KiB (JPEG metadata can precede the frame header by more than 64 KiB).
 
 // uploadBaseWait is the read deadline's fixed part (a var for tests).
@@ -59,9 +59,14 @@ func (s *Server) maxBytesFor(mimeType string) int64 {
 		return s.opts.Attach.TextMaxBytes
 	case blob.KindFile:
 		return s.opts.Attach.FileMaxBytes
+	case blob.KindAudio, blob.KindVideo:
+		return s.mediaMaxBytes()
 	}
 	return s.opts.Attach.ImageMaxBytes
 }
+
+// mediaMaxBytes also respects the native Responses adapter's per-file limit.
+func (s *Server) mediaMaxBytes() int64 { return min(s.opts.Attach.FileMaxBytes, 32<<20) }
 
 // sizeText formats an upload limit for messages.
 func sizeText(n int64) string {
@@ -160,10 +165,10 @@ func (s *Server) upload(rw http.ResponseWriter, r *http.Request, g *guestCtx) {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || !blob.Accepted(mt) {
 		fail(http.StatusUnsupportedMediaType, CodeUnsupportedMediaType,
-			"this file type cannot be attached (images, PDF, text and code files, xlsx/xls/docx/pptx)")
+			"this file type cannot be attached (images, PDF, text and code files, xlsx/xls/docx/pptx, audio and MP4 video)")
 		return
 	}
-	if g != nil && !g.Policy.Features.AllowsAttachment(share.GroupOfKind(blob.KindOf(mt))) {
+	if group := share.GroupOfKind(blob.KindOf(mt)); g != nil && (group == "" || !g.Policy.Features.AllowsAttachment(group)) {
 		fail(http.StatusUnsupportedMediaType, CodeUnsupportedMediaType, "이 공유 링크에서는 이 형식의 파일을 첨부할 수 없습니다")
 		return
 	}
@@ -188,7 +193,7 @@ func (s *Server) upload(rw http.ResponseWriter, r *http.Request, g *guestCtx) {
 		return
 	}
 	name := blob.SanitizeFilename(q.Get("name"), mt)
-	if k := blob.KindOf(mt); k == blob.KindText || k == blob.KindFile {
+	if k := blob.KindOf(mt); k == blob.KindText || k == blob.KindFile || k == blob.KindAudio || k == blob.KindVideo {
 		// The extension follows the declared type: the models and their
 		// code execution sandboxes see the file under this name.
 		name = downloadName(name, mt)
@@ -334,6 +339,11 @@ func (s *Server) upload(rw http.ResponseWriter, r *http.Request, g *guestCtx) {
 	switch kind {
 	case blob.KindImage, blob.KindPDF:
 		if blob.SniffType(head) != mt {
+			mismatch()
+			return
+		}
+	case blob.KindAudio, blob.KindVideo:
+		if !blob.MatchesMedia(head, mt) {
 			mismatch()
 			return
 		}

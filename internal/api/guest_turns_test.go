@@ -1,6 +1,9 @@
 package api
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"ai-chat/internal/db"
@@ -24,6 +27,44 @@ func TestGuestFastSetting(t *testing.T) {
 	}
 	if !guestSettings(p, ConversationSettings{Fast: true}).Fast {
 		t.Fatal("stored fast dropped")
+	}
+}
+
+func TestOpenAIGuestRejected(t *testing.T) {
+	p := &scriptProvider{id: "openai", run: replyWith("must not run")}
+	s, _ := newTestServer(t, newFakeStore(), Options{}, p)
+	pol := share.DefaultPolicy("openai", "m1")
+	if got := s.usableModels(pol); len(got) != 0 {
+		t.Fatalf("OpenAI models advertised to guests: %v", got)
+	}
+	if _, ok := s.guestDefaultModel(pol); ok {
+		t.Fatal("OpenAI became the guest default")
+	}
+	_, err := s.guestPlan("hi")(db.GuestPlanInput{Policy: pol, Provider: "openai", Model: "m1", Kind: db.TurnSend})
+	if err == nil {
+		t.Fatal("OpenAI guest reservation was accepted")
+	}
+}
+
+func TestShareDefaultsWithOwnerOnlyProvider(t *testing.T) {
+	openai := &scriptProvider{id: "openai", run: replyWith("ok")}
+	other := &scriptProvider{id: "mock", run: replyWith("ok")}
+	for _, ps := range [][]provider.Provider{{openai}, {openai, other}} {
+		s, _ := newTestServer(t, newFakeStore(), Options{}, ps...)
+		w := httptest.NewRecorder()
+		s.handleShareDefaults(w, httptest.NewRequest(http.MethodGet, "/api/share/defaults", nil))
+		var result struct {
+			Policy share.Policy `json:"policy"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if len(ps) == 1 && len(result.Policy.Models.Allowed) != 0 {
+			t.Fatalf("OpenAI-only server advertised guest defaults: %+v", result.Policy.Models)
+		}
+		if len(ps) == 2 && result.Policy.Models.Default.Provider != other.ID() {
+			t.Fatalf("guest default did not fall back: %+v", result.Policy.Models)
+		}
 	}
 }
 

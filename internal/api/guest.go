@@ -499,6 +499,9 @@ func (s *Server) handleGuestQuota(w http.ResponseWriter, r *http.Request, g *gue
 func (s *Server) usableModels(p share.Policy) []share.ModelRef {
 	var out []share.ModelRef
 	for _, m := range p.Models.Allowed {
+		if !share.GuestProviderAllowed(m.Provider) {
+			continue
+		}
 		if _, ok := s.providers.Get(m.Provider); ok {
 			out = append(out, m)
 		}
@@ -525,6 +528,9 @@ func (s *Server) handleGuestModels(w http.ResponseWriter, r *http.Request, g *gu
 	p := g.Policy
 	ps := []providerJSON{}
 	for _, pr := range s.providers.List() {
+		if !share.GuestProviderAllowed(pr.ID()) {
+			continue
+		}
 		var ms []provider.Model
 		listed := map[string]provider.Model{}
 		for _, m := range pr.Models() {

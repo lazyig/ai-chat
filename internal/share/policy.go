@@ -475,6 +475,10 @@ func Normalize(raw json.RawMessage, env Env, purpose string) (Policy, []string, 
 					c.fail(fmt.Sprintf("models.allowed[%d]", i), "provider and model are required")
 					continue
 				}
+				if !GuestProviderAllowed(r.Provider) {
+					c.fail(fmt.Sprintf("models.allowed[%d]", i), "provider %s is not available for guests", r.Provider)
+					continue
+				}
 				if !seen[r] {
 					seen[r] = true
 					p.Models.Allowed = append(p.Models.Allowed, r)
