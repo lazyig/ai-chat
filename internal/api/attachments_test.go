@@ -729,3 +729,49 @@ func attachServerWith(t *testing.T, store *fakeStore, st blob.Store) (*Server, *
 	t.Cleanup(func() { closeTestServer(s, ts) })
 	return s, ts, st
 }
+
+func TestRecordingUploadLimits(t *testing.T) {
+	s := &Server{opts: Options{Attach: AttachOptions{FileMaxBytes: 256 << 20}}}
+	if s.maxBytesFor(blob.MIMEWAV) != 100<<20 || s.maxBytesFor(blob.MIMEMP4) != 256<<20 {
+		t.Fatal("expected upstream audio cap and configured video cap")
+	}
+	s.opts.Attach.FileMaxBytes = 64 << 20
+	if s.maxBytesFor(blob.MIMEWAV) != 64<<20 || s.maxBytesFor(blob.MIMEMP4) != 64<<20 {
+		t.Fatal("configured lower media cap ignored")
+	}
+}
+
+func TestUploadAudioVideo(t *testing.T) {
+	store := newFakeStore()
+	_, ts, _ := attachServer(t, store, Options{Attach: AttachOptions{FileMaxBytes: 50 << 10}})
+	for _, tc := range []struct{ name, mime, body string }{
+		{"audio.wav", blob.MIMEWAV, "RIFF\x00\x00\x00\x00WAVE"},
+		{"video.mp4", blob.MIMEMP4, "\x00\x00\x00\x10ftypmp42\x00\x00\x00\x00"},
+	} {
+		status, meta := upload(t, ts.URL, tc.name, tc.mime, []byte(tc.body), "")
+		if status != http.StatusCreated {
+			t.Fatalf("upload %s: %d %v", tc.name, status, meta)
+		}
+		res, err := http.Get(ts.URL + "/api/attachments/" + meta["id"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || string(body) != tc.body || res.StatusCode != 200 ||
+			!strings.HasPrefix(res.Header.Get("Content-Disposition"), "attachment;") ||
+			res.Header.Get("Content-Type") != tc.mime || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("download %s: %d %v %q %v", tc.name, res.StatusCode, res.Header, body, err)
+		}
+	}
+	before := store.usage()
+	if status, _ := upload(t, ts.URL, "bad.mp4", blob.MIMEMP4, []byte("<html>"), ""); status != 415 {
+		t.Fatalf("mismatch: %d", status)
+	}
+	if status, _ := upload(t, ts.URL, "oversize.wav", blob.MIMEWAV, bytes.Repeat([]byte{1}, 51<<10), ""); status != 413 {
+		t.Fatalf("limit: %d", status)
+	}
+	if store.usage() != before {
+		t.Fatal("storage reservation leaked")
+	}
+}

@@ -326,6 +326,7 @@ export function koMessage(msg: string): string {
   if (msg.startsWith('every allowed model has credit weight 0')) return '허용 모델의 크레딧 가중치가 모두 0이라 크레딧 한도는 도구 사용만 셉니다';
   if (msg.startsWith('must be an integer')) return '정수를 입력하세요 (비울 수 없음)';
   if ((m = /^must list 1 to (\d+) models$/.exec(msg))) return `허용 모델은 1–${m[1]}개여야 합니다`;
+  if (msg === 'provider openai requires exact input counting for guests') return 'OpenAI의 게스트 요청에는 정확한 입력 토큰 계산이 필요합니다';
   if (msg === 'must be one of the allowed models') return '기본 모델은 허용 모델 중 하나여야 합니다';
   if (msg === 'office files need code_execution') return '오피스 파일 첨부에는 코드 실행이 필요합니다';
   if (msg === 'web_fetch needs web_search') return '페이지 읽기는 웹 검색을 켜야 쓸 수 있습니다';

@@ -57,6 +57,9 @@ short text placeholder that names the file and the reason.
   Text files are sent as text parts, which also become input files in the code
   execution sandbox.
 - **Gemini (Agent Platform):** inline data, bounded per request.
+- **OpenAI:** Files API (cached per attachment and key, with expiration).
+  Text files are sent as text parts; Office and larger text files use the
+  code execution container. Astra supports audio and video file inputs.
 - **OpenAI-compatible:** images as data URLs for models listed in
   `vision_models`; text files as `<file name="...">` text parts; PDFs are
   not sent.
@@ -65,6 +68,12 @@ Per-request budgets limit the number and size of media and text sent, so an
 old conversation with many files cannot exceed provider limits. Files of the
 current message are never dropped silently: if they cannot be sent the turn
 fails or a `notice` event says so.
+
+Audio recordings (WAV, MP3, M4A, WebM, Ogg) and MP4 video use the per-file
+upload budget, capped at the provider's limits (100 MiB audio, 512 MB video).
+The browser checks audio duration (20 minutes) when available; the provider
+validates codecs, duration and decoded audio budget (64 MiB). Recordings
+are served as authenticated downloads and are not available to guests.
 
 ## Thinking and effort
 

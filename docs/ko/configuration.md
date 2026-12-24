@@ -57,6 +57,8 @@ ai-chat은 환경 변수로 설정합니다. 시작할 때 dotenv 파일(`-env-f
 | `AGENT_PLATFORM_PROJECT` | | ADC 방식의 Google Cloud 프로젝트. |
 | `AGENT_PLATFORM_LOCATION` | `global` | ADC 방식의 리전. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | | 표준 ADC 서비스 계정 파일(역할 `roles/aiplatform.user`). `gcloud auth application-default login`과 GCE/GKE 메타데이터 서버도 됩니다. |
+| `OPENAI_API_KEY` | | 공식 Responses API인 `openai`를 켭니다(게스트는 텍스트만 지원). |
+| `OPENAI_MAX_TOKENS` | 프로바이더 기본값 | OpenAI의 `max_output_tokens`(추론 토큰 포함). |
 | `OPENAI_COMPAT_ENDPOINTS` | | `{name, base_url, models?, vision_models?, api_key? 또는 api_key_env?}`의 JSON 배열. 항목마다 `openai-compat-<name>` 프로바이더가 생깁니다. `name`은 `[A-Za-z0-9._-]` 1~40자. `base_url`에는 자격 증명, 쿼리, 프래그먼트를 넣을 수 없습니다. `vision_models`는 정확히 같거나 끝의 `*`로 접두어가 맞는 모델입니다. |
 | `DEFAULT_MODEL` | 첫 프로바이더의 추천 모델 | 새 대화의 모델, `provider:model`. |
 | `TITLE_MODEL` | 가장 저렴한 클라우드 모델 | 자동 제목용 모델, `provider:model` 또는 `off`. |
@@ -84,7 +86,7 @@ ai-chat은 환경 변수로 설정합니다. 시작할 때 dotenv 파일(`-env-f
 | `ATTACH_IMAGE_MAX_BYTES` | `10MiB` | 이미지 하나(PNG, JPEG, WebP, GIF). |
 | `ATTACH_PDF_MAX_BYTES` | `32MiB` | PDF 하나. |
 | `ATTACH_TEXT_MAX_BYTES` | `2MiB` | 텍스트·소스 파일 하나. |
-| `ATTACH_FILE_MAX_BYTES` | `32MiB` | 오피스 파일 하나(xlsx, xls, docx, pptx. 코드 실행에서만 씀). |
+| `ATTACH_FILE_MAX_BYTES` | `32MiB` | 오피스 파일(코드 실행 전용), 오디오 및 동영상 파일의 개별 용량 제한. |
 | `ATTACH_TEXT_REQUEST_MAX_BYTES` | `3MiB` | 요청 하나에 넣는 텍스트 문서 합계. |
 | `ATTACH_TEXT_CONTEXT_MAX_BYTES` | `256KiB` | Claude 코드 실행에서 이보다 큰 텍스트 파일은 컨테이너에만 넣습니다. |
 | `ATTACH_MAX_PER_MESSAGE` | `10` | 메시지당 첨부 수(1~100). |

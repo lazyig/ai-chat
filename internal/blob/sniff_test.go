@@ -107,3 +107,30 @@ func TestJPEGWithLargeMetadata(t *testing.T) {
 		t.Fatalf("w=%d h=%d err=%v", w, h, err)
 	}
 }
+
+func TestMatchesMedia(t *testing.T) {
+	cases := []struct {
+		name, mime, header string
+		want               bool
+	}{
+		{"wav", MIMEWAV, "RIFF\x00\x00\x00\x00WAVE", true},
+		{"mp3 frame", MIMEMP3, "\xff\xfb\x90\x00", true},
+		{"mp3 id3", MIMEMP3, "ID3\x04\x00\x00\x00\x00\x00\x00", true},
+		{"m4a", MIMEM4A, "\x00\x00\x00\x10ftypM4A \x00\x00\x00\x00", true},
+		{"video", MIMEMP4, "\x00\x00\x00\x10ftypmp42\x00\x00\x00\x00", true},
+		{"ogg", MIMEOGG, "OggS" + strings.Repeat("\x00", 23), true},
+		{"webm", MIMEAudioWebM, "\x1a\x45\xdf\xa3webm", true},
+		{"wrong media", MIMEWAV, "RIFF\x00\x00\x00\x00WEBP", false},
+		{"wrong mp4 brand", MIMEMP4, "\x00\x00\x00\x10ftypheic\x00\x00\x00\x00", false},
+		{"truncated mp4", MIMEMP4, "\x00\x00\x00\x20ftypmp42\x00\x00\x00\x00", false},
+		{"html", MIMEMP3, "<html><script>", false},
+		{"invalid mpeg", MIMEMP3, "\xff\xf9\xff\x00", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := MatchesMedia([]byte(tc.header), tc.mime); got != tc.want {
+				t.Errorf("MatchesMedia = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

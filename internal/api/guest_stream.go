@@ -141,6 +141,9 @@ func (s *Server) guestRequest(g *db.GuestTurn, req *provider.Request) {
 func (s *Server) trueUp(ctx context.Context, p provider.Provider, g *db.GuestTurn, req *provider.Request) (kind, msg string) {
 	counter, ok := p.(provider.InputCounter)
 	if !ok {
+		if share.GuestNeedsExactInput(p.ID()) {
+			return KindInputCountFailed, "입력 크기를 확인하지 못했습니다. 다시 시도하세요"
+		}
 		return "", "" // the byte bound is the reservation
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.opts.Share.CountTimeout)
@@ -152,7 +155,7 @@ func (s *Server) trueUp(ctx context.Context, p provider.Provider, g *db.GuestTur
 		}
 		// A credit-limited turn with a positive input weight needs the exact
 		// count: the byte bound omits the provider's message framing.
-		if g.Reservation.InputExact && !(g.Reservation.CreditCapped && g.Reservation.Weights.InputPerMTok > 0) {
+		if !share.GuestNeedsExactInput(p.ID()) && g.Reservation.InputExact && !(g.Reservation.CreditCapped && g.Reservation.Weights.InputPerMTok > 0) {
 			slog.WarnContext(ctx, "guest input count failed; using the byte bound", "usage", g.UsageID, "err", err)
 			return "", ""
 		}

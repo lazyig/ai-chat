@@ -30,7 +30,7 @@
   import AttachmentChips from './AttachmentChips.svelte';
   import { models } from '../state/models.svelte';
   import { dragHasFiles, filesOf, pasteFiles } from '../state/attachments.svelte';
-  import { ACCEPT, attachTooltip } from '../filetypes';
+  import { modelAccept, attachTooltip } from '../filetypes';
   import { tick } from 'svelte';
   import { chat } from '../state/chat.svelte';
   import { focusComposer, ui } from '../state/ui.svelte';
@@ -239,7 +239,7 @@
           type="button"
           class="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="파일 첨부"
-          data-tooltip={attachTooltip(caps, codeExec, models.limits?.mime_types)}
+          data-tooltip={attachTooltip(caps, codeExec, models.limits?.mime_types, models.limits)}
           onclick={() => fileInput?.click()}
         >
           <Paperclip class="size-4" />
@@ -248,7 +248,7 @@
           bind:this={fileInput}
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={modelAccept(caps, models.limits?.mime_types)}
           class="hidden"
           onchange={(e) => {
             const input = e.currentTarget;

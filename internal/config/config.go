@@ -84,6 +84,11 @@ type Config struct {
 	AgentPlatformAuth            string
 	GoogleApplicationCredentials string
 
+	// OpenAIAPIKey enables the official OpenAI Responses API provider.
+	OpenAIAPIKey string
+	// OpenAIMaxTokens overrides max_output_tokens (0 = provider default).
+	OpenAIMaxTokens int
+
 	OpenAICompat []OpenAICompatEndpoint
 
 	MockProvider bool
@@ -220,6 +225,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		AuthHeader:                   str("AUTH_HEADER", "X-Auth-Request-Email"),
 		AuthDisabled:                 boolean("AUTH_DISABLED"),
 		AnthropicAPIKey:              str("ANTHROPIC_API_KEY", ""),
+		OpenAIAPIKey:                 str("OPENAI_API_KEY", ""),
 		GeminiAPIKey:                 str("GEMINI_API_KEY", ""),
 		GoogleApplicationCredentials: str("GOOGLE_APPLICATION_CREDENTIALS", ""),
 		MockProvider:                 boolean("MOCK_PROVIDER"),
@@ -508,6 +514,7 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	c.AnthropicMaxTokens = maxTokensSetting("ANTHROPIC_MAX_TOKENS")
 	c.GoogleMaxTokens = maxTokensSetting("GOOGLE_MAX_TOKENS")
+	c.OpenAIMaxTokens = maxTokensSetting("OPENAI_MAX_TOKENS")
 
 	if v := strings.TrimSpace(getenv("DEFAULT_MODEL")); v != "" {
 		p, m, ok := strings.Cut(v, ":") // provider ids have no ':'; model ids may

@@ -66,10 +66,13 @@ func (s *Server) guestPlan(content string) func(db.GuestPlanInput) (share.Reserv
 			if a.Kind == db.AttachmentUpload && !p.Features.AllowsAttachment(share.GroupOfKind(k)) {
 				return share.Reservation{}, &share.PolicyError{Field: "attachments"}
 			}
+			if share.GuestNeedsExactInput(in.Provider) && k != blob.KindText {
+				return share.Reservation{}, &share.PolicyError{Field: "attachments"}
+			}
 			hasOffice = hasOffice || k == blob.KindFile
 		}
 		pr, ok := s.providers.Get(in.Provider)
-		if !ok {
+		if !ok || !guestProviderUsable(pr) {
 			return share.Reservation{}, noModelError{}
 		}
 		caps := share.GuestCaps(p, in.Provider, provider.CapsOf(pr, in.Model))

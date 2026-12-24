@@ -13,7 +13,7 @@ func TestGuestEnforceable(t *testing.T) {
 		if !GuestEnforceable("anthropic", tool) {
 			t.Errorf("anthropic %s", tool)
 		}
-		for _, p := range []string{"google-aistudio", "google-agent-platform", "openai-compat-x", "mock"} {
+		for _, p := range []string{"google-aistudio", "google-agent-platform", "openai", "openai-compat-x", "mock"} {
 			if GuestEnforceable(p, tool) {
 				t.Errorf("%s %s must be off for guests", p, tool)
 			}
@@ -33,6 +33,11 @@ func TestGuestCaps(t *testing.T) {
 	g := GuestCaps(p, "google-aistudio", caps)
 	if g.WebSearch || g.CodeExecution || g.Attach.ContainerFiles || !g.Images || !g.ThinkingDisplay {
 		t.Fatalf("%+v", g)
+	}
+	// OpenAI text-only guest path: hosted tools and non-text input are off.
+	o := GuestCaps(p, "openai", caps)
+	if o.Images || o.GIF || o.PDF || o.Audio || o.Video || o.Attach.ContainerFiles || o.WebSearch || o.CodeExecution || o.ClientTools || !o.Attach.Text || !o.ThinkingDisplay {
+		t.Fatalf("OpenAI guest caps: %+v", o)
 	}
 	// Policy cuts.
 	p.Features.AttachmentTypes = []string{AttachText}
@@ -86,5 +91,14 @@ func TestTokens(t *testing.T) {
 	h := Hash(s)
 	if !HashMatches(s, h) || HashMatches(NewSecret(), h) || HashMatches(s, h[:31]) {
 		t.Fatal("hash comparison")
+	}
+}
+
+func TestGuestMediaDenied(t *testing.T) {
+	p := DefaultPolicy("anthropic", "a")
+	c := GuestCaps(p, "anthropic", provider.Capabilities{Audio: true, Video: true})
+	if c.Audio || c.Video || p.Features.AllowsAttachment(GroupOfKind(provider.AttachAudio)) ||
+		p.Features.AllowsAttachment(GroupOfKind(provider.AttachVideo)) {
+		t.Fatal("guest media must stay disabled")
 	}
 }

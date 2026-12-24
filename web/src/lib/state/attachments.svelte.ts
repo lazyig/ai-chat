@@ -5,7 +5,7 @@
 // persistence of finished uploads per draft.
 import { ApiError, AuthError, attachmentURL, uploadAttachment } from '../api';
 import { errText, uploadErrorText } from '../errors';
-import { ACCEPTED_LABEL, isContainerOnly, isTextType } from '../filetypes';
+import { ACCEPTED_LABEL, audioDuration, MAX_AUDIO_SECONDS, isContainerOnly, isTextType, kindOf } from '../filetypes';
 import { IMAGE_TYPES, resolveType } from '../filetypes';
 import { prepareImage } from '../image';
 import { mode } from '../mode.svelte';
@@ -140,6 +140,8 @@ export function unsupportedReason(mime: string, caps: ModelCaps | null, codeExec
   if (isContainerOnly(mime)) return blockingReason(mime, caps, codeExecution);
   if (isTextType(mime)) return caps.attach?.text === false ? '이 모델은 텍스트 파일을 지원하지 않습니다' : '';
   if (mime === 'application/pdf') return caps.pdf ? '' : '이 모델은 PDF를 지원하지 않습니다';
+  if (kindOf(mime) === 'audio') return caps.audio ? '' : '이 모델은 오디오를 지원하지 않습니다';
+  if (kindOf(mime) === 'video') return caps.video ? '' : '이 모델은 동영상을 지원하지 않습니다';
   if (mime === 'image/gif') return caps.gif ? '' : '이 모델은 GIF를 지원하지 않습니다';
   return caps.images ? '' : '이 모델은 이미지를 지원하지 않습니다';
 }
@@ -333,6 +335,22 @@ export class AttachmentList {
       this.#drop(key);
       ui.showError(`PDF는 ${fmtMB(limits.pdf_max_bytes)}까지 첨부할 수 있습니다: ${f.name}`);
       return false;
+    }
+    const kind = kindOf(type);
+    const mediaMax = kind === 'audio' ? limits.audio_max_bytes : kind === 'video' ? limits.video_max_bytes : 0;
+    if (mediaMax && f.size > mediaMax) {
+      this.#drop(key);
+      ui.showError(`${kind === 'audio' ? '오디오는' : '동영상은'} ${fmtMB(mediaMax)}까지 첨부할 수 있습니다: ${f.name}`);
+      return false;
+    }
+    if (kind === 'audio') {
+      const duration = await audioDuration(f, type);
+      if (!this.chips.some((c) => c.key === key)) return false;
+      if (duration !== null && duration > MAX_AUDIO_SECONDS) {
+        this.#drop(key);
+        ui.showError(`오디오는 최대 20분까지 첨부할 수 있습니다: ${f.name}`);
+        return false;
+      }
     }
     const preview = isImage(type) && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : undefined;
     this.#update(key, { mime: type, preview });

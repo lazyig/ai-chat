@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"ai-chat/internal/config"
+	"ai-chat/internal/provider/openai"
 )
 
 // isolate points the SDKs at a local server that rejects everything, so
@@ -101,6 +102,35 @@ func TestFromConfig(t *testing.T) {
 	}
 	if got := ids(&config.Config{GeminiAPIKey: "AIza-x"}); got != "google-aistudio" {
 		t.Fatalf("aistudio only = %s", got)
+	}
+}
+
+func TestOpenAIProvider(t *testing.T) {
+	isolate(t)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "offline", http.StatusServiceUnavailable)
+	}))
+	defer ts.Close()
+	newOpenAI := func(o openai.Options) *openai.Provider {
+		o.BaseURL = ts.URL + "/v1"
+		return openai.New(o)
+	}
+	ids := func(cfg *config.Config) string {
+		var out []string
+		for _, p := range fromConfig(context.Background(), cfg, newOpenAI).List() {
+			out = append(out, p.ID())
+		}
+		return strings.Join(out, ",")
+	}
+	cfg := &config.Config{OpenAIAPIKey: "test-key", MockProvider: true, OpenAICompat: []config.OpenAICompatEndpoint{
+		{Name: "local", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"local"}},
+	}}
+	if got := ids(cfg); got != "openai,openai-compat-local,mock" {
+		t.Fatalf("providers = %s", got)
+	}
+	cfg.OpenAIAPIKey = ""
+	if got := ids(cfg); got != "openai-compat-local,mock" {
+		t.Fatalf("providers with OpenAI disabled = %s", got)
 	}
 }
 

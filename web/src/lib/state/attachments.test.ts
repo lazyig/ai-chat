@@ -92,6 +92,44 @@ describe('AttachmentList', () => {
     expect(new AttachmentList('attach:t1').metas.map((m) => m.id)).toEqual(['m1']);
   });
 
+  it('uploads native recordings without image processing, under the media limit', async () => {
+    models.limits = { ...models.limits!, audio_max_bytes: 12, video_max_bytes: 16, mime_types: ['audio/mpeg', 'video/mp4'] };
+    const list = new AttachmentList('attach:media');
+    list.add([file('voice.mp3', new Uint8Array(12), 'audio/mpeg'),
+      file('clip.mp4', new Uint8Array(8), 'video/mp4'),
+      file('too-large.mp4', new Uint8Array(17), 'video/mp4'),
+      file('too-large.mp3', new Uint8Array(13), 'audio/mpeg')]);
+    await until(() => calls.length === 2);
+    expect(calls.map((c) => c.opts.mime).sort()).toEqual(['audio/mpeg', 'video/mp4']);
+    expect(list.chips.map((c) => c.name)).toEqual(['voice.mp3', 'clip.mp4']);
+    expect(list.chips.every((c) => !c.preview)).toBe(true);
+    calls[0].resolve(meta('audio', 'audio/mpeg'));
+    calls[1].resolve(meta('video', 'video/mp4'));
+    await until(() => list.chips.every((c) => c.status === 'done'));
+    expect(new AttachmentList('attach:media').metas.map((m) => m.mime_type)).toEqual(['audio/mpeg', 'video/mp4']);
+  });
+
+  it('rejects audio over 20 minutes when local metadata is readable', async () => {
+    models.limits = { ...models.limits!, audio_max_bytes: 32 << 20, mime_types: ['audio/mpeg'] };
+    const canPlay = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+    const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(1201);
+    const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation(function(this: HTMLMediaElement) {
+      queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')));
+    });
+    try {
+      const list = new AttachmentList(null);
+      list.add([file('long.mp3', new Uint8Array(12), 'audio/mpeg')]);
+      await until(() => list.chips.length === 0);
+      expect(src).toHaveBeenCalled();
+      expect(calls).toHaveLength(0);
+      expect(revoked).toEqual(['blob:1']);
+    } finally {
+      canPlay.mockRestore();
+      duration.mockRestore();
+      src.mockRestore();
+    }
+  });
+
   it('failure then retry', async () => {
     const list = new AttachmentList(null);
     list.add([file('d.pdf', PDF, 'application/pdf')]);
@@ -344,6 +382,10 @@ describe('data and office files (docs 14)', () => {
     expect(blockingReason(XLSX, caps(false, false), true)).toBe(NO_CONTAINER);
     expect(blockingReason('text/csv', caps(false, false), false)).toBe('');
     expect(unsupportedReason('text/csv', caps(false, false))).toBe('');
+    expect(unsupportedReason('audio/mpeg', caps(false, false))).toContain('오디오');
+    expect(unsupportedReason('video/mp4', caps(false, false))).toContain('동영상');
+    expect(unsupportedReason('audio/mpeg', { ...caps(false, false), audio: true })).toBe('');
+    expect(unsupportedReason('video/mp4', { ...caps(false, false), video: true })).toBe('');
     expect(unsupportedReason(XLSX, caps(true, true))).toBe(NEEDS_CODE);
     expect(unsupportedReason(XLSX, caps(true, true), true)).toBe('');
     expect(blockedFiles([{ name: 'a.xlsx', mime: XLSX }, { name: 'b.csv', mime: 'text/csv' }], caps(true, true), false)).toEqual(['a.xlsx']);

@@ -158,8 +158,8 @@ func (s *Server) deleteBlob(ctx context.Context, j db.BlobDeletion) error {
 	switch j.Target {
 	case db.TargetS3:
 		return s.objects().Remove(ctx, j.Ref)
-	case db.TargetAnthropic, db.TargetGemini:
-		pid := "anthropic"
+	case db.TargetAnthropic, db.TargetGemini, db.TargetOpenAI:
+		pid := j.Target
 		if j.Target == db.TargetGemini {
 			pid = "google-aistudio"
 		}

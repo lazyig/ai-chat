@@ -87,10 +87,18 @@ func TestWeightMatchingOrderAndFallback(t *testing.T) {
 		{"google-aistudio", "gemini-3.8-flash", 1 * CreditUnit, 5 * CreditUnit, false},
 		{"google-agent-platform", "gemini-3.1-pro-preview", 4 * CreditUnit, 20 * CreditUnit, false},
 		{"openai-compat-local", "llama", 0, 0, false},
-		// No entry: the largest weights (fable's).
-		{"google-aistudio", "gemini-4-argon", 10 * CreditUnit, 50 * CreditUnit, true},
-		{"mock", "mock-fast", 10 * CreditUnit, 50 * CreditUnit, true},
-		{"anthropic", "claude-opus-3", 10 * CreditUnit, 50 * CreditUnit, true},
+		{"openai", "gpt-6.3-astra", 16 * CreditUnit, 60 * CreditUnit, false},
+		{"openai", "gpt-6.2-astra", 16 * CreditUnit, 60 * CreditUnit, false},
+		{"openai", "gpt-6-astra", 20 * CreditUnit, 75 * CreditUnit, false},
+		{"openai", "gpt-6.2-sol", 4 * CreditUnit, 15 * CreditUnit, false},
+		{"openai", "gpt-6.1-terra", 2 * CreditUnit, cr(7, 500_000), false},
+		{"openai", "gpt-6-luna", 200_000, 750_000, false},
+		{"openai", "gpt-5.2", cr(1, 750_000), 14 * CreditUnit, false},
+		// No entry: the largest weights (GPT-6 Astra long context).
+		{"google-aistudio", "gemini-4-argon", 20 * CreditUnit, 75 * CreditUnit, true},
+		{"mock", "mock-fast", 20 * CreditUnit, 75 * CreditUnit, true},
+		{"anthropic", "claude-opus-3", 20 * CreditUnit, 75 * CreditUnit, true},
+		{"openai", "unknown", 20 * CreditUnit, 75 * CreditUnit, true},
 	}
 	for _, c := range cases {
 		w := d.For(c.provider, c.model, 7)

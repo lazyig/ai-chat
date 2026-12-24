@@ -12,7 +12,7 @@ Kubernetes에 의존하지는 않습니다. 인증 리버스 프록시 뒤에서
   데이터베이스 안에 테이블만 만듭니다.
 - 사용자 이메일을 헤더로 넣어 주는 인증 리버스 프록시([인증](README.md#인증)).
 - 선택: 첨부용 S3 호환 버킷(MinIO, RustFS, Garage, AWS S3 등). 미리 만들어 두세요.
-- 선택: Anthropic·Google API 키 또는 OpenAI 호환 서버.
+- 선택: Anthropic·Google·OpenAI API 키 또는 OpenAI 호환 서버.
 
 ## 미리 빌드된 이미지
 

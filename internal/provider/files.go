@@ -12,6 +12,7 @@ import (
 const (
 	FileTargetAnthropic = "anthropic"
 	FileTargetGemini    = "gemini"
+	FileTargetOpenAI    = "openai"
 )
 
 // FileSource gives adapters access to attachment bytes and the provider

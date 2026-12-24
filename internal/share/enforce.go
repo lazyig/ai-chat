@@ -6,6 +6,11 @@ import (
 	"ai-chat/internal/provider"
 )
 
+// GuestNeedsExactInput reports whether a provider requires successful exact
+// input counting for every guest request. OpenAI does not have a proven
+// fallback bound for provider framing or internal processing.
+func GuestNeedsExactInput(providerID string) bool { return providerID == "openai" }
+
 // Guest tools.
 const (
 	ToolWebSearch     = "web_search"
@@ -112,7 +117,15 @@ func GuestCaps(p Policy, providerID string, caps provider.Capabilities) provider
 	c.Images = caps.Images && f.AllowsAttachment(AttachImage)
 	c.GIF = c.Images && caps.GIF
 	c.PDF = caps.PDF && f.AllowsAttachment(AttachPDF)
+	// Native audio/video input is not yet covered by guest cost bounds.
+	c.Audio, c.Video = false, false
 	c.Attach.Text = caps.Attach.Text && f.AllowsAttachment(AttachText)
 	c.Attach.ContainerFiles = caps.Attach.ContainerFiles && t.CodeExecution && f.AllowsAttachment(AttachOffice)
+	// OpenAI guests can use text only until media and hosted-tool costs
+	// can be bounded and settled. Text documents are counted with input.
+	if GuestNeedsExactInput(providerID) {
+		c.Images, c.GIF, c.PDF = false, false, false
+		c.Attach.ContainerFiles = false
+	}
 	return c
 }

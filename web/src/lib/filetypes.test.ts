@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCEPT, attachTooltip, extLabel, extOf, fileType, iconKind, isContainerOnly, isTextType, kindOf, MIME_XLSX, resolveType, typeByExtension } from './filetypes';
+import { ACCEPT, modelAccept, attachTooltip, extLabel, extOf, fileType, iconKind, isContainerOnly, isTextType, kindOf, MIME_XLSX, resolveType, typeByExtension } from './filetypes';
 import type { ModelCaps } from './types';
 
 describe('attachment file types (docs 14)', () => {
@@ -19,6 +19,11 @@ describe('attachment file types (docs 14)', () => {
     expect(fileType({ type: '', name: 'a.PDF' })).toBe('application/pdf');
     expect(fileType({ type: 'image/png' })).toBe('image/png');
     expect(fileType({ type: 'image/heic', name: 'a.heic' })).toBe('');
+    expect(fileType({ type: 'audio/x-m4a', name: 'voice.m4a' })).toBe('audio/mp4');
+    expect(fileType({ type: '', name: 'clip.MP4' })).toBe('video/mp4');
+    expect(fileType({ type: 'audio/webm', name: 'voice.webm' })).toBe('audio/webm');
+    expect(fileType({ type: 'audio/webm;codecs=opus', name: 'voice.webm' })).toBe('audio/webm');
+    expect(fileType({ type: 'video/webm', name: 'clip.webm' })).toBe('');
   });
 
   it('resolveType: an extension beats an empty or generic type', async () => {
@@ -33,6 +38,8 @@ describe('attachment file types (docs 14)', () => {
     expect(kindOf(MIME_XLSX)).toBe('file');
     expect(kindOf('image/gif')).toBe('image');
     expect(kindOf('application/zip')).toBe('');
+    expect(kindOf('audio/mp4')).toBe('audio');
+    expect(kindOf('video/mp4')).toBe('video');
     expect(isTextType('application/json') && isContainerOnly(MIME_XLSX) && !isContainerOnly('text/csv')).toBe(true);
     expect(extOf('a.tar.GZ')).toBe('gz');
     expect(extOf('.env')).toBe('env');
@@ -63,6 +70,13 @@ describe('attachment file types (docs 14)', () => {
     // A share link that allows only images and PDFs.
     expect(attachTooltip(caps(), false, ['image/png', 'image/jpeg', 'application/pdf'])).toBe('파일 첨부 (이미지, PDF)');
     expect(attachTooltip(caps({ images: false, pdf: false, attach: { text: false, container_files: false } }), true)).toBe('파일 첨부');
+    expect(attachTooltip(caps({ audio: true, video: true }), true, [], { audio_max_bytes: 32 << 20, video_max_bytes: 32 << 20 })).toBe('파일 첨부 (이미지, PDF, 오디오, 동영상, 텍스트·코드, 오피스 파일)\n오디오는 최대 20분\n오디오·동영상은 파일당 최대 32MB');
+    expect(attachTooltip(caps({ audio: true, video: true }), true, [], { audio_max_bytes: 100 << 20, video_max_bytes: 256 << 20 })).toContain('오디오는 파일당 최대 100MB\n동영상은 파일당 최대 256MB');
     expect(attachTooltip(null, true)).toBe('파일 첨부');
+    expect(modelAccept(caps()).split(',')).not.toContain('audio/mpeg');
+    expect(modelAccept(caps({ audio: true })).split(',')).toContain('.mp3');
+    expect(modelAccept(caps({ audio: true })).split(',')).not.toContain('.mp4');
+    expect(modelAccept(caps({ video: true })).split(',')).toContain('.mp4');
+    expect(modelAccept(caps({ audio: true, video: true }), ['image/png']).split(',')).toEqual(['image/png', '.png']);
   });
 });

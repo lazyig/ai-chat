@@ -112,6 +112,7 @@ func BuildHistory(msgs []db.HistoryMessage, caps provider.Capabilities, o Histor
 			var notes []string
 			for _, a := range m.Attachments {
 				kind := blob.KindOf(a.MimeType)
+				fileLimit := caps.FileLimit(kind)
 				switch {
 				case o.Disabled:
 					notes = append(notes, placeholder(a, "사용할 수 없음"))
@@ -132,8 +133,8 @@ func BuildHistory(msgs []db.HistoryMessage, caps provider.Capabilities, o Histor
 				case !caps.SupportsKind(a.MimeType, kind):
 					notes = append(notes, placeholder(a, unsupportedReason(a.MimeType)))
 					report(a, "unsupported")
-				case caps.MaxFileBytes > 0 && a.SizeBytes > caps.MaxFileBytes:
-					notes = append(notes, placeholder(a, fmt.Sprintf("이 모델에 보내기에는 파일이 너무 커서(최대 %.0f MB) 생략됨", float64(caps.MaxFileBytes)/1e6)))
+				case fileLimit > 0 && a.SizeBytes > fileLimit:
+					notes = append(notes, placeholder(a, fmt.Sprintf("이 모델에 보내기에는 파일이 너무 커서(최대 %.0f MB) 생략됨", float64(fileLimit)/1e6)))
 					report(a, "too_large")
 				default:
 					pa := toProviderAttachment(a)

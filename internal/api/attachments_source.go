@@ -116,6 +116,8 @@ func (f *fileSource) Ref(id, target, account string) (string, time.Time) {
 		ref, acct, exp = deref(a.AnthropicFileID), deref(a.AnthropicAccount), a.AnthropicExpiresAt
 	case provider.FileTargetGemini:
 		ref, acct, exp = deref(a.GeminiFileURI), deref(a.GeminiAccount), a.GeminiExpiresAt
+	case provider.FileTargetOpenAI:
+		ref, acct, exp = deref(a.OpenAIFileID), deref(a.OpenAIAccount), a.OpenAIExpiresAt
 	}
 	if ref == "" || acct != account {
 		return "", time.Time{}
@@ -139,6 +141,8 @@ func (f *fileSource) PublishRef(ctx context.Context, id, target, account, ref, n
 		a.AnthropicFileID, a.AnthropicAccount, a.AnthropicExpiresAt = &ref, &account, &expires
 	case provider.FileTargetGemini:
 		a.GeminiFileURI, a.GeminiFileName, a.GeminiAccount, a.GeminiExpiresAt = &ref, &name, &account, &expires
+	case provider.FileTargetOpenAI:
+		a.OpenAIFileID, a.OpenAIAccount, a.OpenAIExpiresAt = &ref, &account, &expires
 	}
 	f.atts[id] = a
 	return nil

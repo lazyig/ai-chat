@@ -494,12 +494,22 @@ func (s *Server) handleGuestQuota(w http.ResponseWriter, r *http.Request, g *gue
 	writeJSON(w, http.StatusOK, q)
 }
 
+// guestProviderUsable requires an exact counter for providers without a safe
+// guest input bound. Other providers retain the existing quota checks.
+func guestProviderUsable(p provider.Provider) bool {
+	if !share.GuestNeedsExactInput(p.ID()) {
+		return true
+	}
+	_, ok := p.(provider.InputCounter)
+	return ok
+}
+
 // usableModels are the policy's allowed models whose provider is enabled
 // (a model missing from the live listing stays usable, like the owner's).
 func (s *Server) usableModels(p share.Policy) []share.ModelRef {
 	var out []share.ModelRef
 	for _, m := range p.Models.Allowed {
-		if _, ok := s.providers.Get(m.Provider); ok {
+		if pr, ok := s.providers.Get(m.Provider); ok && guestProviderUsable(pr) {
 			out = append(out, m)
 		}
 	}
@@ -525,6 +535,9 @@ func (s *Server) handleGuestModels(w http.ResponseWriter, r *http.Request, g *gu
 	p := g.Policy
 	ps := []providerJSON{}
 	for _, pr := range s.providers.List() {
+		if !guestProviderUsable(pr) {
+			continue
+		}
 		var ms []provider.Model
 		listed := map[string]provider.Model{}
 		for _, m := range pr.Models() {

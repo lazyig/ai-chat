@@ -73,6 +73,25 @@ func TestDefaultPolicyIsValid(t *testing.T) {
 	}
 }
 
+func TestOpenAIGuestExactCounter(t *testing.T) {
+	p := DefaultPolicy("anthropic", "claude-a")
+	p.Models.Allowed = append(p.Models.Allowed, ModelRef{Provider: "openai", Model: "gpt-6.3-astra"})
+	env := testEnv()
+	env.ProviderEnabled = func(string) bool { return true }
+	env.HasModel = func(string, string) bool { return true }
+	for _, purpose := range []string{ForLink, ForTemplate} {
+		env.HasCounter = func(string) bool { return false }
+		_, _, err := Normalize(p.MustJSON(), env, purpose)
+		if err == nil || !strings.Contains(err.Error(), "requires exact input counting") {
+			t.Fatalf("OpenAI model accepted without exact count for %s: %v", purpose, err)
+		}
+		env.HasCounter = func(string) bool { return true }
+		if _, _, err := Normalize(p.MustJSON(), env, purpose); err != nil {
+			t.Fatalf("OpenAI exact-counting model not accepted for %s: %v", purpose, err)
+		}
+	}
+}
+
 func TestNormalizeErrors(t *testing.T) {
 	cases := []struct {
 		name, path string

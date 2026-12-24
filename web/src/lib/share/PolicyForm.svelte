@@ -146,7 +146,7 @@
       <div class="max-h-64 space-y-3 overflow-y-auto pr-1">
         {#each models.providers as p (p.id)}
           <div>
-            <div class="mb-1 text-xs font-medium text-muted-foreground" data-tooltip={p.full_name}>{p.name}</div>
+            <div class="mb-1 text-xs font-medium text-muted-foreground" data-tooltip={p.full_name}>{p.name}{p.id === 'openai' ? ' (텍스트 전용)' : ''}</div>
             <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               {#each p.models as m (m.id)}
                 {@const ref = { provider: p.id, model: m.id }}

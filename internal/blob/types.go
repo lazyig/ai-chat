@@ -13,6 +13,9 @@ const (
 	KindImage = "image"
 	// KindPDF: PDF documents.
 	KindPDF = "pdf"
+	// Audio and video: native model media inputs (served as downloads).
+	KindAudio = "audio"
+	KindVideo = "video"
 	// KindText: UTF-8 text (data, markup, source code), stored normalized
 	// (no BOM, UTF-16 converted) and sent to every model as a text
 	// document; with code execution also into the container.
@@ -59,6 +62,12 @@ var fileTypes = []fileType{
 	{MIMEWebP, KindImage, []string{"webp"}},
 	{MIMEGIF, KindImage, []string{"gif"}},
 	{MIMEPDF, KindPDF, []string{"pdf"}},
+	{MIMEWAV, KindAudio, []string{"wav"}},
+	{MIMEMP3, KindAudio, []string{"mp3"}},
+	{MIMEM4A, KindAudio, []string{"m4a"}},
+	{MIMEAudioWebM, KindAudio, []string{"webm"}},
+	{MIMEOGG, KindAudio, []string{"ogg"}},
+	{MIMEMP4, KindVideo, []string{"mp4"}},
 
 	{MIMEText, KindText, []string{"txt", "text", "log", "ini", "cfg", "conf", "env", "properties", "gitignore", "dockerfile", "makefile"}},
 	{MIMECSV, KindText, []string{"csv"}},

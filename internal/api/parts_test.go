@@ -453,3 +453,24 @@ func TestTurnBudget(t *testing.T) {
 		t.Fatalf("thinking over the turn budget: %v", evs)
 	}
 }
+
+func TestBuildHistoryAudioVideo(t *testing.T) {
+	msgs := hist(db.Message{Role: "user", Attachments: []db.AttachmentMeta{
+		att("voice.m4a", "audio/mp4", 100), att("clip.mp4", "video/mp4", 200),
+	}})
+	out, omitted, err := BuildHistory(msgs, provider.Capabilities{Audio: true, Video: true}, HistoryOptions{})
+	if err != nil || len(omitted) != 0 || len(out) != 1 || len(out[0].Attachments) != 2 ||
+		out[0].Attachments[0].Kind != provider.AttachAudio || out[0].Attachments[1].Kind != provider.AttachVideo {
+		t.Fatalf("native media history: %v %+v %+v", err, omitted, out)
+	}
+	out, omitted, err = BuildHistory(msgs, provider.Capabilities{Audio: true, Video: true, MaxAudioBytes: 50, MaxVideoBytes: 300}, HistoryOptions{})
+	if err != nil || len(omitted) != 1 || omitted[0].Reason != "too_large" ||
+		len(out) != 1 || len(out[0].Attachments) != 1 || out[0].Attachments[0].Kind != provider.AttachVideo {
+		t.Fatalf("per-kind recording limit: %v %+v %+v", err, omitted, out)
+	}
+	out, omitted, err = BuildHistory(msgs, provider.Capabilities{Images: true}, HistoryOptions{})
+	if err != nil || len(omitted) != 2 || len(out) != 1 || len(out[0].Attachments) != 0 ||
+		!strings.Contains(out[0].Content, "voice.m4a") || !strings.Contains(out[0].Content, "clip.mp4") {
+		t.Fatalf("unsupported media history: %v %+v %+v", err, omitted, out)
+	}
+}

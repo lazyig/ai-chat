@@ -623,6 +623,9 @@ func normalizeModels(p *Policy, env Env, purpose string, c *checker) {
 		case !enabled:
 			c.warn("model %s/%s: provider %s is not enabled on this server", r.Provider, r.Model, r.Provider)
 			continue
+		case GuestNeedsExactInput(r.Provider) && (env.HasCounter == nil || !env.HasCounter(r.Provider)):
+			c.fail("models.allowed", "provider %s requires exact input counting for guests", r.Provider)
+			continue
 		case env.HasModel != nil && !env.HasModel(r.Provider, r.Model):
 			c.warn("model %s/%s is not in the provider's current model list", r.Provider, r.Model)
 		}
