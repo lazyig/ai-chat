@@ -239,7 +239,7 @@
           type="button"
           class="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="파일 첨부"
-          data-tooltip={attachTooltip(caps, codeExec, models.limits?.mime_types, models.limits?.media_max_bytes)}
+          data-tooltip={attachTooltip(caps, codeExec, models.limits?.mime_types, models.limits)}
           onclick={() => fileInput?.click()}
         >
           <Paperclip class="size-4" />

@@ -15,17 +15,17 @@ claude.ai를 닮은, 직접 운영하는 1인용 웹 AI 채팅입니다. Go 정�
 ## 기능
 
 - **여러 프로바이더를 한 화면에서:** Anthropic Claude, Google Gemini(AI Studio
-  또는 Gemini Enterprise Agent Platform / 구 Vertex AI), 공식 OpenAI Responses API, OpenAI 호환 서버
-  여러 개(Ollama, llama.cpp, LM Studio, vLLM 등), 개발용 mock 프로바이더.
+  또는 Gemini Enterprise Agent Platform / 구 Vertex AI), OpenAI GPT, OpenAI
+  호환 서버 여러 개(Ollama, llama.cpp, LM Studio, vLLM 등), 개발용 mock 프로바이더.
 - **연결이 끊겨도 이어지는 스트리밍:** 답은 서버에서 생성되며 스트리밍 중에도
   저장됩니다. 탭을 닫거나 네트워크가 끊겨도 답이 멈추거나 사라지지 않습니다.
   중지, 다시 생성, 마지막 메시지 수정을 지원합니다.
-- **첨부:** 이미지, PDF, 텍스트·소스 파일, 오피스 파일(xlsx/xls/docx/pptx,
-  코드 실행용). S3 호환 저장소에 보관합니다.
+- **첨부:** 모델이 지원하는 이미지, PDF, 오디오, 동영상, 텍스트·소스 파일,
+  오피스 파일(코드 실행용). S3 호환 저장소에 보관합니다.
 - **생각 표시와 effort:** 대화별로 고르며, 모델마다 맞는 설정으로 바꿔
   보냅니다.
-- **웹 검색과 코드 실행:** Claude 웹 검색·페이지 읽기·코드 실행, Gemini Google
-  검색 grounding·코드 실행. 코드 실행이 만든 파일은 첨부로 남습니다.
+- **웹 검색과 코드 실행:** 모델이 지원하는 출처 표시 웹 검색, 페이지 읽기,
+  코드 실행. 코드 실행이 만든 파일은 첨부로 남습니다.
 - **MCP 커넥터:** 원격 MCP 서버 연결(Streamable HTTP 또는 SSE, PKCE와 동적
   클라이언트 등록을 쓰는 OAuth 2.1). 도구는 필요할 때 불러오고, 읽기 전용이
   아닌 도구는 실행 전에 허락을 받습니다.
@@ -152,10 +152,9 @@ DB 마이그레이션은 바이너리에 포함되어 시작할 때 자동으로
   `AGENT_PLATFORM_API_KEY`) 또는 Application Default Credentials
   (`AGENT_PLATFORM_PROJECT`, `AGENT_PLATFORM_LOCATION`). 예전 `VERTEX_*`
   변수도 별칭으로 받습니다.
-- **OpenAI:** `OPENAI_API_KEY`로 공식 Responses API를 사용합니다.
-  모델 목록에서 선택하거나 `DEFAULT_MODEL=openai:gpt-6.3-astra`로 설정할 수 있습니다.
-  모델별 지원 기능을 구분하며 게스트 사용량 제한을 검증하기 전에는 소유자만
-  사용할 수 있습니다. 기존 호환 서버 설정과 대화는 그대로 유지됩니다.
+- **OpenAI:** `OPENAI_API_KEY`로 공식 Responses API를 사용합니다. Models API에서
+  지원 모델 목록을 가져옵니다(캐시, 실패 시 정적 목록). 모델별로 추론 요약, effort,
+  웹 검색, 코드 실행, 첨부를 지원합니다.
 - **OpenAI 호환:** `/chat/completions` 스트리밍을 직접 구현한 작은 클라이언트입니다.
 
   ```sh

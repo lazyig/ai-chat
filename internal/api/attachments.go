@@ -34,8 +34,9 @@ import (
 //
 // Uploads stream into a single S3 PUT of the declared length (no temp file,
 // no multipart). The server never decodes pixels: it checks the magic bytes
-// against the declared type (recordings: container signatures) and reads image dimensions from the first
+// against the declared type and reads image dimensions from the first
 // 256 KiB (JPEG metadata can precede the frame header by more than 64 KiB).
+// Recording containers are checked by signature.
 
 // uploadBaseWait is the read deadline's fixed part (a var for tests).
 var uploadBaseWait = 30 * time.Second
@@ -59,14 +60,17 @@ func (s *Server) maxBytesFor(mimeType string) int64 {
 		return s.opts.Attach.TextMaxBytes
 	case blob.KindFile:
 		return s.opts.Attach.FileMaxBytes
-	case blob.KindAudio, blob.KindVideo:
-		return s.mediaMaxBytes()
+	case blob.KindAudio:
+		return s.audioMaxBytes()
+	case blob.KindVideo:
+		return s.videoMaxBytes()
 	}
 	return s.opts.Attach.ImageMaxBytes
 }
 
-// mediaMaxBytes also respects the native Responses adapter's per-file limit.
-func (s *Server) mediaMaxBytes() int64 { return min(s.opts.Attach.FileMaxBytes, 32<<20) }
+// Media uploads use the smaller of the app limit and the upstream limit.
+func (s *Server) audioMaxBytes() int64 { return min(s.opts.Attach.FileMaxBytes, 100<<20) }
+func (s *Server) videoMaxBytes() int64 { return min(s.opts.Attach.FileMaxBytes, 512_000_000) }
 
 // sizeText formats an upload limit for messages.
 func sizeText(n int64) string {

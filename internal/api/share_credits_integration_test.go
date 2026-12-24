@@ -35,7 +35,7 @@ func TestShareCreditsHTTP(t *testing.T) {
 	r := e.owner("GET", "/api/share/credit-weights", nil)
 	r.json(t, &w)
 	if r.code != 200 || !w.IsDefault || len(w.Weights.Models) == 0 || len(w.Defaults.Models) != len(w.Weights.Models) ||
-		len(w.Unmatched) != 2 || w.Fallback.OutputPerMTok != 50*share.CreditUnit {
+		len(w.Unmatched) != 2 || w.Fallback.OutputPerMTok != 75*share.CreditUnit {
 		t.Fatalf("defaults: %d %s", r.code, r.body)
 	}
 	if !strings.Contains(string(r.body), `"input_per_mtok":0.1`) || !strings.Contains(string(r.body), `"web_search":0.01`) {

@@ -42,7 +42,8 @@ ai-chat은 소유자 한 명이 자기 인프라에서 운영하는 웹 AI 채�
 - `google-aistudio`: Gemini API용 `google.golang.org/genai`.
 - `google-agent-platform`: Gemini Enterprise Agent Platform(구 Vertex AI). 같은
   SDK의 Vertex 백엔드, API 키(express mode) 또는 Application Default Credentials.
-- `openai`: 공식 OpenAI Responses API. 게스트 공유 링크에서는 사용할 수 없습니다.
+- `openai`: 공식 OpenAI Responses API. 게스트 공유 링크는 입력 토큰을 정확하게
+  계산하고 텍스트 및 텍스트 첨부만 지원합니다.
 - `openai-compat-<name>`: OpenAI 호환 서버용 자체 클라이언트. 여러 개 등록 가능.
 - `mock`: 개발·테스트용 가짜 스트리밍.
 

@@ -147,7 +147,7 @@ type AttachOptions struct {
 	ImageMaxBytes int64 // default 10 MiB
 	PDFMaxBytes   int64 // default 32 MiB
 	TextMaxBytes  int64 // one text file, default 2 MiB
-	FileMaxBytes  int64 // one office/data file, default 32 MiB
+	FileMaxBytes  int64 // one office/data or audio/video file, default 32 MiB
 	// TextRequestMax caps the text documents of one request (default
 	// 3 MiB); TextContextMax: with code execution in a separate container,
 	// larger text files go only into the container (default 256 KiB).
@@ -411,7 +411,8 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			"pdf_max_bytes":     a.PDFMaxBytes,
 			"text_max_bytes":    a.TextMaxBytes,
 			"file_max_bytes":    a.FileMaxBytes,
-			"media_max_bytes":   s.mediaMaxBytes(),
+			"audio_max_bytes":   s.audioMaxBytes(),
+			"video_max_bytes":   s.videoMaxBytes(),
 			"max_per_message":   a.MaxPerMessage,
 			"message_max_bytes": a.MessageMaxBytes,
 			"mime_types":        blob.MIMETypes,

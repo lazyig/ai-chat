@@ -171,10 +171,10 @@ func (s *Server) handlePutShareSettings(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleShareDefaults(w http.ResponseWriter, r *http.Request) {
 	pid, model := s.providers.Default()
-	if !share.GuestProviderAllowed(pid) {
+	if p, ok := s.providers.Get(pid); ok && !guestProviderUsable(p) {
 		eligible := provider.NewRegistry()
 		for _, p := range s.providers.List() {
-			if share.GuestProviderAllowed(p.ID()) {
+			if guestProviderUsable(p) {
 				eligible.Register(p)
 			}
 		}

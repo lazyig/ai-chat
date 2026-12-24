@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -30,7 +31,7 @@ func TestGuestFastSetting(t *testing.T) {
 	}
 }
 
-func TestOpenAIGuestRejected(t *testing.T) {
+func TestOpenAIGuestWithoutCounterRejected(t *testing.T) {
 	p := &scriptProvider{id: "openai", run: replyWith("must not run")}
 	s, _ := newTestServer(t, newFakeStore(), Options{}, p)
 	pol := share.DefaultPolicy("openai", "m1")
@@ -46,7 +47,7 @@ func TestOpenAIGuestRejected(t *testing.T) {
 	}
 }
 
-func TestShareDefaultsWithOwnerOnlyProvider(t *testing.T) {
+func TestShareDefaultsWithoutCounter(t *testing.T) {
 	openai := &scriptProvider{id: "openai", run: replyWith("ok")}
 	other := &scriptProvider{id: "mock", run: replyWith("ok")}
 	for _, ps := range [][]provider.Provider{{openai}, {openai, other}} {
@@ -65,6 +66,30 @@ func TestShareDefaultsWithOwnerOnlyProvider(t *testing.T) {
 		if len(ps) == 2 && result.Policy.Models.Default.Provider != other.ID() {
 			t.Fatalf("guest default did not fall back: %+v", result.Policy.Models)
 		}
+	}
+}
+
+type exactGuestProvider struct{ *capsProvider }
+
+func (p *exactGuestProvider) CountInput(context.Context, provider.Request) (int, error) {
+	return 8, nil
+}
+
+func TestOpenAIGuestWithCounter(t *testing.T) {
+	p := &exactGuestProvider{&capsProvider{scriptProvider: &scriptProvider{id: "openai", run: replyWith("ok")}, caps: provider.Capabilities{Images: true, PDF: true, WebSearch: true, CodeExecution: true, Attach: provider.AttachCaps{Text: true, ContainerFiles: true}}}}
+	s, _ := newTestServer(t, newFakeStore(), Options{}, p)
+	pol := share.DefaultPolicy("openai", "m1")
+	if ref, ok := s.guestDefaultModel(pol); !ok || ref.Provider != "openai" {
+		t.Fatal("exact-counted provider not available to guest")
+	}
+	on := true
+	in := db.GuestPlanInput{Policy: pol, Provider: "openai", Model: "m1", Kind: db.TurnSend, Weights: share.DefaultWeights().For("openai", "gpt-6.3-astra", 1), Conversation: db.Conversation{Settings: (&settingsInput{WebSearch: &on, CodeExecution: &on}).json()}}
+	if r, err := s.guestPlan("hello")(in); err != nil || r.Tools.WebSearch || r.Tools.CodeExecution {
+		t.Fatalf("guest text reservation: %+v, %v", r, err)
+	}
+	in.NewAttachments = []db.AttachmentMeta{{Kind: db.AttachmentUpload, MimeType: "image/png"}}
+	if _, err := s.guestPlan("hello")(in); err == nil {
+		t.Fatal("non-text input allowed")
 	}
 }
 

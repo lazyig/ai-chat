@@ -93,11 +93,12 @@ describe('AttachmentList', () => {
   });
 
   it('uploads native recordings without image processing, under the media limit', async () => {
-    models.limits = { ...models.limits!, media_max_bytes: 16, mime_types: ['audio/mpeg', 'video/mp4'] };
+    models.limits = { ...models.limits!, audio_max_bytes: 12, video_max_bytes: 16, mime_types: ['audio/mpeg', 'video/mp4'] };
     const list = new AttachmentList('attach:media');
     list.add([file('voice.mp3', new Uint8Array(12), 'audio/mpeg'),
       file('clip.mp4', new Uint8Array(8), 'video/mp4'),
-      file('too-long.mp4', new Uint8Array(17), 'video/mp4')]);
+      file('too-large.mp4', new Uint8Array(17), 'video/mp4'),
+      file('too-large.mp3', new Uint8Array(13), 'audio/mpeg')]);
     await until(() => calls.length === 2);
     expect(calls.map((c) => c.opts.mime).sort()).toEqual(['audio/mpeg', 'video/mp4']);
     expect(list.chips.map((c) => c.name)).toEqual(['voice.mp3', 'clip.mp4']);
@@ -109,7 +110,7 @@ describe('AttachmentList', () => {
   });
 
   it('rejects audio over 20 minutes when local metadata is readable', async () => {
-    models.limits = { ...models.limits!, media_max_bytes: 32 << 20, mime_types: ['audio/mpeg'] };
+    models.limits = { ...models.limits!, audio_max_bytes: 32 << 20, mime_types: ['audio/mpeg'] };
     const canPlay = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
     const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(1201);
     const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation(function(this: HTMLMediaElement) {

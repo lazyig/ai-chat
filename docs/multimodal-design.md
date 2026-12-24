@@ -57,6 +57,9 @@ short text placeholder that names the file and the reason.
   Text files are sent as text parts, which also become input files in the code
   execution sandbox.
 - **Gemini (Agent Platform):** inline data, bounded per request.
+- **OpenAI:** Files API (cached per attachment and key, with expiration).
+  Text files are sent as text parts; Office and larger text files use the
+  code execution container. Astra supports audio and video file inputs.
 - **OpenAI-compatible:** images as data URLs for models listed in
   `vision_models`; text files as `<file name="...">` text parts; PDFs are
   not sent.
@@ -65,6 +68,12 @@ Per-request budgets limit the number and size of media and text sent, so an
 old conversation with many files cannot exceed provider limits. Files of the
 current message are never dropped silently: if they cannot be sent the turn
 fails or a `notice` event says so.
+
+Audio recordings (WAV, MP3, M4A, WebM, Ogg) and MP4 video use the per-file
+upload budget, capped at the provider's limits (100 MiB audio, 512 MB video).
+The browser checks audio duration (20 minutes) when available; the provider
+validates codecs, duration and decoded audio budget (64 MiB). Recordings
+are served as authenticated downloads and are not available to guests.
 
 ## Thinking and effort
 
@@ -116,26 +125,6 @@ Remote MCP tools are exposed to every provider through two functions,
 [README](../README.md#connectors-mcp). Calls in "ask" mode wait for the
 owner's approval for up to 10 minutes. A turn may make at most 25 tool round
 trips. Guests never get connectors.
-
-## Native audio and video inputs
-
-The OpenAI Responses adapter can accept native recordings on GPT-6.3 Astra
-only. Supported audio containers are WAV, MP3, M4A, audio WebM, and Ogg;
-video uploads use MP4. Raw PCM needs sample-rate metadata and is not
-accepted. The media limit is `ATTACH_FILE_MAX_BYTES` (default 32 MiB), capped
-at 32 MiB, and the existing per-message and storage limits also apply.
-The browser rejects audio longer than 20 minutes when its duration metadata
-is readily available, without decoding or transcoding the recording. Uploads
-check container signatures but do not decode recordings on the app server.
-The OpenAI adapter caps each attachment at 32 MiB, matching the default app
-file limit. OpenAI validates codecs and duration (including recordings
-whose duration the browser could not read), and the aggregate decoded audio budget (64 MiB, including audio
-read from video). A short compressed upload can still exceed the decoded
-budget; split it into shorter clips or start a new conversation. See the
-[OpenAI audio](https://developers.openai.com/api/docs/guides/audio-understanding)
-and [video](https://developers.openai.com/api/docs/guides/tools-video-understanding)
-guides. Audio and video are only served as authenticated downloads and are
-not available to guests.
 
 ## Streaming protocol
 

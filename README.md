@@ -17,21 +17,21 @@ single-page app and stores everything in PostgreSQL.
 ## Features
 
 - **Several providers in one UI:** Anthropic Claude, Google Gemini (AI Studio
-  or Gemini Enterprise Agent Platform / Vertex AI), official OpenAI Responses API, any number of
-  OpenAI-compatible servers (Ollama, llama.cpp, LM Studio, vLLM, ...), and a
-  mock provider for development.
+  or Gemini Enterprise Agent Platform / Vertex AI), OpenAI GPT, any number
+  of OpenAI-compatible servers (Ollama, llama.cpp, LM Studio, vLLM, ...),
+  and a mock provider for development.
 - **Streaming that survives disconnects:** answers are generated server-side
   and saved as they stream, so closing the tab or losing the network does not
   stop or lose an answer. Stop, regenerate and "edit last message" are
   supported.
-- **Attachments:** images, PDFs, text and source files, and Office files
-  (xlsx/xls/docx/pptx, for code execution), stored in any S3-compatible
-  object store.
+- **Attachments:** images, PDFs, audio, video, text, source files and Office
+  files (for code execution), where the model supports them. Attachments
+  are stored in any S3-compatible object store.
 - **Thinking and effort:** per-conversation "show thinking" and effort level,
   mapped to each model's own controls.
-- **Web search and code execution:** Claude web search / web fetch and code
-  execution, Gemini Google Search grounding and code execution. Files created
-  by code execution are kept as attachments.
+- **Web search and code execution:** web search with citations, page
+  retrieval and code execution on supported models. Files created by code
+  execution are kept as attachments.
 - **MCP connectors:** connect remote MCP servers (Streamable HTTP or SSE, OAuth
   2.1 with PKCE and dynamic client registration). Tools are loaded lazily and
   calls to non-read-only tools ask for approval.
@@ -164,11 +164,10 @@ Only configured providers are enabled. They appear in this order:
   (express mode, `AGENT_PLATFORM_API_KEY`) or Application Default Credentials
   (`AGENT_PLATFORM_PROJECT`, `AGENT_PLATFORM_LOCATION`). The old `VERTEX_*`
   names are accepted as deprecated aliases.
-- **OpenAI:** the official Responses API, enabled by `OPENAI_API_KEY`.
-  Select an OpenAI model in the model picker (e.g. `DEFAULT_MODEL=openai:gpt-6.3-astra`).
-  Model-specific capabilities are declared separately from compatible endpoints.
-  OpenAI is owner-only until guest quota enforcement is verified. Existing
-  `OPENAI_COMPAT_ENDPOINTS` settings and conversations are unchanged.
+- **OpenAI:** official Responses API, enabled by `OPENAI_API_KEY`. Models
+  come from the Models API (cached, with a static fallback). Supports
+  reasoning summaries, effort, web search, code execution and file inputs
+  according to model capabilities.
 - **OpenAI-compatible:** a small hand-written client for `/chat/completions`
   streaming. Example:
 

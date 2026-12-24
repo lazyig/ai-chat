@@ -475,10 +475,6 @@ func Normalize(raw json.RawMessage, env Env, purpose string) (Policy, []string, 
 					c.fail(fmt.Sprintf("models.allowed[%d]", i), "provider and model are required")
 					continue
 				}
-				if !GuestProviderAllowed(r.Provider) {
-					c.fail(fmt.Sprintf("models.allowed[%d]", i), "provider %s is not available for guests", r.Provider)
-					continue
-				}
 				if !seen[r] {
 					seen[r] = true
 					p.Models.Allowed = append(p.Models.Allowed, r)
@@ -626,6 +622,9 @@ func normalizeModels(p *Policy, env Env, purpose string, c *checker) {
 		switch {
 		case !enabled:
 			c.warn("model %s/%s: provider %s is not enabled on this server", r.Provider, r.Model, r.Provider)
+			continue
+		case GuestNeedsExactInput(r.Provider) && (env.HasCounter == nil || !env.HasCounter(r.Provider)):
+			c.fail("models.allowed", "provider %s requires exact input counting for guests", r.Provider)
 			continue
 		case env.HasModel != nil && !env.HasModel(r.Provider, r.Model):
 			c.warn("model %s/%s is not in the provider's current model list", r.Provider, r.Model)

@@ -7,7 +7,7 @@
 // client resolves them by extension and declares the type; the server
 // checks the content (UTF-8 text, ZIP/OOXML structure, CFB header).
 
-import type { ModelCaps } from './types';
+import type { Limits, ModelCaps } from './types';
 
 export type AttachKind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'file';
 
@@ -249,7 +249,7 @@ const KIND_LABEL: Record<AttachKind, string> = { image: '이미지', pdf: 'PDF',
  * Office files count only with code execution on; when the model could
  * take them, a second line says so. Unknown caps: just "파일 첨부".
  */
-export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, allowed: readonly string[] | null | undefined = [], mediaMaxBytes?: number): string {
+export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, allowed: readonly string[] | null | undefined = [], mediaLimits?: Pick<Limits, 'audio_max_bytes' | 'video_max_bytes'> | null): string {
   if (!caps) return '파일 첨부';
   const offered = (k: AttachKind) => TYPES.some(([m, kind]) => kind === k && (!allowed?.length || allowed.includes(m)));
   const office = offered('file') && caps.code_execution && !!caps.attach?.container_files;
@@ -266,8 +266,15 @@ export function attachTooltip(caps: ModelCaps | null, codeExecution: boolean, al
   const lines = [kinds.length ? `파일 첨부 (${kinds.map((k) => KIND_LABEL[k]).join(', ')})` : '파일 첨부'];
   if (office && !codeExecution) lines.push('오피스 파일은 코드 실행을 켜면 첨부할 수 있습니다');
   if (kinds.includes('audio')) lines.push('오디오는 최대 20분');
-  if ((kinds.includes('audio') || kinds.includes('video')) && mediaMaxBytes) {
-    lines.push(`오디오·동영상은 파일당 최대 ${Number((mediaMaxBytes / (1 << 20)).toFixed(1))}MB`);
+  const limit = (server: number | undefined, model: number | undefined) =>
+    server && model ? Math.min(server, model) : server || model || 0;
+  const audioMax = kinds.includes('audio') ? limit(mediaLimits?.audio_max_bytes, caps.max_audio_bytes) : 0;
+  const videoMax = kinds.includes('video') ? limit(mediaLimits?.video_max_bytes, caps.max_video_bytes) : 0;
+  const mb = (n: number) => Number((n / (1 << 20)).toFixed(1)) + 'MB';
+  if (audioMax && audioMax === videoMax) lines.push(`오디오·동영상은 파일당 최대 ${mb(audioMax)}`);
+  else {
+    if (audioMax) lines.push(`오디오는 파일당 최대 ${mb(audioMax)}`);
+    if (videoMax) lines.push(`동영상은 파일당 최대 ${mb(videoMax)}`);
   }
   return lines.join('\n');
 }

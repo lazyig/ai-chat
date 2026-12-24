@@ -302,7 +302,7 @@
         type="button"
         class="relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground {hit}"
         aria-label="파일 첨부"
-        data-tooltip={attachTooltip(ready ? caps : null, codeExec, models.limits?.mime_types, models.limits?.media_max_bytes) + '\n끌어 놓기나 붙여넣기도 됩니다'}
+        data-tooltip={attachTooltip(ready ? caps : null, codeExec, models.limits?.mime_types, models.limits) + '\n끌어 놓기나 붙여넣기도 됩니다'}
         data-attach-button
         onclick={() => fileInput?.click()}
       >

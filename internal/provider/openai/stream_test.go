@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -103,12 +104,12 @@ func (m *mockTools) Call(_ context.Context, u provider.ToolUse, show func(*provi
 }
 
 func TestResponsesToolRounds(t *testing.T) {
-	n := 0
+	var n atomic.Int32
 	p := newMock(t, func(w http.ResponseWriter, r *http.Request) {
-		n++
+		round := n.Add(1)
 		var b object
 		_ = json.NewDecoder(r.Body).Decode(&b)
-		if n == 1 {
+		if round == 1 {
 			writeEvents(w, `{"type":"response.completed","response":{"output":[{"type":"reasoning","id":"rs_a","encrypted_content":"encrypted"},{"type":"function_call","name":"lookup","id":"fc_a","call_id":"call_a","arguments":"{}"}],"usage":{"input_tokens":1,"output_tokens":2}}}`)
 		} else {
 			d, _ := json.Marshal(b)
@@ -122,8 +123,8 @@ func TestResponsesToolRounds(t *testing.T) {
 	})
 	tools := &mockTools{}
 	es := collect(t, p, provider.Request{Model: "gpt-6.3-astra", Messages: []provider.Message{{Role: "user", Content: "hi"}}, ClientTools: tools})
-	if !tools.called || n != 2 {
-		t.Fatalf("tool was not called as expected: %d", n)
+	if !tools.called || n.Load() != 2 {
+		t.Fatalf("tool was not called as expected: %d", n.Load())
 	}
 	if last := es[len(es)-1]; last.Type != provider.EventDone {
 		t.Fatalf("terminal event: %#v", last)

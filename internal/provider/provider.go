@@ -41,6 +41,9 @@ type Capabilities struct {
 	MaxInlineBytes int64 `json:"max_inline_bytes,omitempty"`
 	// MaxFileBytes > 0 caps one attachment (Agent Platform inline: 7 MB).
 	MaxFileBytes int64 `json:"max_file_bytes,omitempty"`
+	// Per-recording upload limits (0 = no provider-specific cap).
+	MaxAudioBytes int64 `json:"max_audio_bytes,omitempty"`
+	MaxVideoBytes int64 `json:"max_video_bytes,omitempty"`
 	// MaxMediaBlocks caps attachment blocks per request (0 = no cap).
 	MaxMediaBlocks int `json:"-"`
 	// MaxTextBytes > 0 caps the text documents of one request below the
@@ -73,6 +76,22 @@ const (
 	AttachText  = "text"
 	AttachFile  = "file"
 )
+
+// FileLimit returns the tighter of the generic and kind-specific upload
+// limits (0 = neither is set).
+func (c Capabilities) FileLimit(kind string) int64 {
+	var specific int64
+	switch kind {
+	case AttachAudio:
+		specific = c.MaxAudioBytes
+	case AttachVideo:
+		specific = c.MaxVideoBytes
+	}
+	if c.MaxFileBytes == 0 || specific > 0 && specific < c.MaxFileBytes {
+		return specific
+	}
+	return c.MaxFileBytes
+}
 
 // Supports reports whether the model accepts an attachment of this MIME
 // type and kind (office/data files: only into the code execution

@@ -730,6 +730,17 @@ func attachServerWith(t *testing.T, store *fakeStore, st blob.Store) (*Server, *
 	return s, ts, st
 }
 
+func TestRecordingUploadLimits(t *testing.T) {
+	s := &Server{opts: Options{Attach: AttachOptions{FileMaxBytes: 256 << 20}}}
+	if s.maxBytesFor(blob.MIMEWAV) != 100<<20 || s.maxBytesFor(blob.MIMEMP4) != 256<<20 {
+		t.Fatal("expected upstream audio cap and configured video cap")
+	}
+	s.opts.Attach.FileMaxBytes = 64 << 20
+	if s.maxBytesFor(blob.MIMEWAV) != 64<<20 || s.maxBytesFor(blob.MIMEMP4) != 64<<20 {
+		t.Fatal("configured lower media cap ignored")
+	}
+}
+
 func TestUploadAudioVideo(t *testing.T) {
 	store := newFakeStore()
 	_, ts, _ := attachServer(t, store, Options{Attach: AttachOptions{FileMaxBytes: 50 << 10}})

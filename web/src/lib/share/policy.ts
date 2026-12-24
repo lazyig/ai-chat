@@ -212,7 +212,6 @@ export function validatePolicy(p: Policy, opts: { maxAttachments?: number } = {}
 
   const allowed = p.models.allowed;
   if (allowed.length === 0) errors.push({ path: 'models.allowed', message: '허용 모델을 하나 이상 고르세요' });
-  if (allowed.some((m) => m.provider === 'openai')) errors.push({ path: 'models.allowed', message: 'OpenAI는 소유자만 사용할 수 있습니다' });
   if (allowed.length > MAX_ALLOWED_MODELS) errors.push({ path: 'models.allowed', message: `허용 모델은 ${MAX_ALLOWED_MODELS}개까지입니다` });
   if (allowed.length && !allowed.some((m) => m.provider === p.models.default.provider && m.model === p.models.default.model)) {
     errors.push({ path: 'models.default', message: '기본 모델은 허용 모델 중 하나여야 합니다' });
@@ -327,7 +326,7 @@ export function koMessage(msg: string): string {
   if (msg.startsWith('every allowed model has credit weight 0')) return '허용 모델의 크레딧 가중치가 모두 0이라 크레딧 한도는 도구 사용만 셉니다';
   if (msg.startsWith('must be an integer')) return '정수를 입력하세요 (비울 수 없음)';
   if ((m = /^must list 1 to (\d+) models$/.exec(msg))) return `허용 모델은 1–${m[1]}개여야 합니다`;
-  if (msg === 'provider openai is not available for guests') return 'OpenAI는 소유자만 사용할 수 있습니다';
+  if (msg === 'provider openai requires exact input counting for guests') return 'OpenAI의 게스트 요청에는 정확한 입력 토큰 계산이 필요합니다';
   if (msg === 'must be one of the allowed models') return '기본 모델은 허용 모델 중 하나여야 합니다';
   if (msg === 'office files need code_execution') return '오피스 파일 첨부에는 코드 실행이 필요합니다';
   if (msg === 'web_fetch needs web_search') return '페이지 읽기는 웹 검색을 켜야 쓸 수 있습니다';

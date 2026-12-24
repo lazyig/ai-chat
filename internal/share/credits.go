@@ -113,8 +113,9 @@ func cr(whole, micro int64) Credits { return Credits(whole)*CreditUnit + Credits
 
 // DefaultWeights is the built-in seed (1 credit ≈ US$1 per published
 // per-MTok list prices at the time of writing; Gemini values are coarse,
-// conservative family guesses marked approximate; local openai-compat
-// models are free). Used while the owner has not saved a table.
+// conservative family guesses marked approximate; OpenAI long-context
+// Standard rates are conservative even for short contexts; local
+// openai-compat models are free). Used while the owner has not saved a table.
 func DefaultWeights() WeightTable {
 	return WeightTable{
 		Models: []ModelWeight{
@@ -132,6 +133,14 @@ func DefaultWeights() WeightTable {
 			{Pattern: "google-*:gemini-*flash-lite*", Label: "Gemini Flash-Lite", InputPerMTok: cr(0, 500_000), OutputPerMTok: cr(2, 0), Approximate: true},
 			{Pattern: "google-*:gemini-*flash*", Label: "Gemini Flash", InputPerMTok: cr(1, 0), OutputPerMTok: cr(5, 0), Approximate: true},
 			{Pattern: "google-*:gemini-*pro*", Label: "Gemini Pro", InputPerMTok: cr(4, 0), OutputPerMTok: cr(20, 0), Approximate: true},
+			// https://developers.openai.com/api/docs/pricing and each model page.
+			{Pattern: "openai:gpt-6.3-astra", Label: "GPT-6.3 Astra", InputPerMTok: cr(16, 0), OutputPerMTok: cr(60, 0), Approximate: true},
+			{Pattern: "openai:gpt-6.2-astra", Label: "GPT-6.2 Astra", InputPerMTok: cr(16, 0), OutputPerMTok: cr(60, 0), Approximate: true},
+			{Pattern: "openai:gpt-6-astra", Label: "GPT-6 Astra", InputPerMTok: cr(20, 0), OutputPerMTok: cr(75, 0), Approximate: true},
+			{Pattern: "openai:gpt-6.2-sol", Label: "GPT-6.2 Sol", InputPerMTok: cr(4, 0), OutputPerMTok: cr(15, 0), Approximate: true},
+			{Pattern: "openai:gpt-6.1-terra", Label: "GPT-6.1 Terra", InputPerMTok: cr(2, 0), OutputPerMTok: cr(7, 500_000), Approximate: true},
+			{Pattern: "openai:gpt-6-luna", Label: "GPT-6 Luna", InputPerMTok: cr(0, 200_000), OutputPerMTok: cr(0, 750_000), Approximate: true},
+			{Pattern: "openai:gpt-5.2", Label: "GPT-5.2", InputPerMTok: cr(1, 750_000), OutputPerMTok: cr(14, 0)},
 			{Pattern: "openai-compat-*:*", Label: "로컬 모델 (openai-compat)", InputPerMTok: 0, OutputPerMTok: 0},
 		},
 		Tools: ToolWeights{WebSearch: cr(0, 10_000), WebFetch: 0, CodeExecTurn: cr(0, 50_000)},

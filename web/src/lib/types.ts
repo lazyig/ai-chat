@@ -164,6 +164,8 @@ export interface ModelCaps {
   images: boolean;
   pdf: boolean;
   audio?: boolean;
+  max_audio_bytes?: number;
+  max_video_bytes?: number;
   video?: boolean;
   gif: boolean;
   thinking_display: boolean;
@@ -194,7 +196,8 @@ export interface Limits {
   /** One text/code file and one office file (absent from older servers). */
   text_max_bytes?: number;
   file_max_bytes?: number;
-  media_max_bytes?: number;
+  audio_max_bytes?: number;
+  video_max_bytes?: number;
   max_per_message: number;
   message_max_bytes: number;
   mime_types: string[];

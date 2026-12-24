@@ -3,9 +3,10 @@ package openai
 import (
 	"context"
 	"encoding/json"
+	"strings"
+
 	"github.com/openai/openai-go/v4/option"
 	"github.com/openai/openai-go/v4/responses"
-	"strings"
 
 	"ai-chat/internal/provider"
 )
@@ -16,9 +17,11 @@ func (p *Provider) Stream(ctx context.Context, req provider.Request) (<-chan pro
 	if len(req.Messages) == 0 {
 		return nil, p.failure(0, "no messages to send")
 	}
-	// Guest calls are denied by the API as well as here.
+	// Defense in depth: the API layer performs the exact input reservation.
 	if req.Gate != nil || req.OutputBudget > 0 || req.StepInputBound > 0 {
-		return nil, p.failure(0, "guest requests are not supported")
+		if err := p.validateGuest(req); err != nil {
+			return nil, err
+		}
 	}
 	ch := make(chan provider.Event)
 	go func() {
@@ -115,10 +118,7 @@ func (p *Provider) round(ctx context.Context, body object, req provider.Request,
 	if err != nil {
 		return response{}, "", p.failure(0, "could not encode request")
 	}
-	limit := req.TurnBudget
-	if limit <= 0 {
-		limit = 8 << 20
-	}
+	limit := requestLimit(req)
 	if int64(len(data)) > limit {
 		return response{}, "", p.failure(0, "request is too large")
 	}
@@ -269,4 +269,12 @@ func (p *Provider) round(ctx context.Context, body object, req provider.Request,
 		return response{}, "", p.streamError(err)
 	}
 	return response{}, "", p.failure(0, "response stream ended unexpectedly")
+}
+
+// requestLimit bounds serialized body and SDK output buffering.
+func requestLimit(req provider.Request) int64 {
+	if req.TurnBudget > 0 {
+		return req.TurnBudget
+	}
+	return 8 << 20
 }

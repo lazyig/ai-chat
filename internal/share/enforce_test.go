@@ -34,6 +34,11 @@ func TestGuestCaps(t *testing.T) {
 	if g.WebSearch || g.CodeExecution || g.Attach.ContainerFiles || !g.Images || !g.ThinkingDisplay {
 		t.Fatalf("%+v", g)
 	}
+	// OpenAI text-only guest path: hosted tools and non-text input are off.
+	o := GuestCaps(p, "openai", caps)
+	if o.Images || o.GIF || o.PDF || o.Audio || o.Video || o.Attach.ContainerFiles || o.WebSearch || o.CodeExecution || o.ClientTools || !o.Attach.Text || !o.ThinkingDisplay {
+		t.Fatalf("OpenAI guest caps: %+v", o)
+	}
 	// Policy cuts.
 	p.Features.AttachmentTypes = []string{AttachText}
 	p.Features.ShowThinking = false

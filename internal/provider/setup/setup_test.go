@@ -116,7 +116,11 @@ func TestOpenAIProvider(t *testing.T) {
 		return openai.New(o)
 	}
 	ids := func(cfg *config.Config) string {
-		return strings.Join(fromConfig(context.Background(), cfg, newOpenAI).IDs(), ",")
+		var out []string
+		for _, p := range fromConfig(context.Background(), cfg, newOpenAI).List() {
+			out = append(out, p.ID())
+		}
+		return strings.Join(out, ",")
 	}
 	cfg := &config.Config{OpenAIAPIKey: "test-key", MockProvider: true, OpenAICompat: []config.OpenAICompatEndpoint{
 		{Name: "local", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"local"}},

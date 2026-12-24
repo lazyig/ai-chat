@@ -28,6 +28,9 @@ func (p *Provider) responseRequest(ctx context.Context, req provider.Request) (o
 		}
 		var parts []object
 		for _, a := range m.Attachments {
+			if limit := caps.FileLimit(a.Kind); limit > 0 && a.Size > limit {
+				return nil, provider.NewError(provider.KindAttachment, p.Name(), 0, "attachment exceeds the model file limit")
+			}
 			if req.Files == nil || !caps.SupportsKind(a.MIME, a.Kind) {
 				return nil, provider.NewError(provider.KindAttachment, p.Name(), 0, "unsupported attachment")
 			}

@@ -137,12 +137,12 @@ func (p *Provider) Caps(model string) provider.Capabilities {
 		c.WebSearch, c.CodeExecution = true, true
 	}
 	c.Attach = provider.AttachCaps{Text: true, ContainerFiles: c.CodeExecution}
-	c.MaxFileBytes = 32 << 20
 	c.MaxMediaBlocks = 20
 	c.ThinkingDisplay = true
 	c.Efforts = []string{provider.EffortLow, provider.EffortMedium, provider.EffortHigh, provider.EffortMax}
 	if model == "gpt-6.3-astra" {
 		c.Audio, c.Video = true, true
+		c.MaxAudioBytes, c.MaxVideoBytes = 100<<20, 512_000_000
 	}
 	return c
 }

@@ -336,12 +336,14 @@ export class AttachmentList {
       ui.showError(`PDF는 ${fmtMB(limits.pdf_max_bytes)}까지 첨부할 수 있습니다: ${f.name}`);
       return false;
     }
-    if ((kindOf(type) === 'audio' || kindOf(type) === 'video') && limits.media_max_bytes && f.size > limits.media_max_bytes) {
+    const kind = kindOf(type);
+    const mediaMax = kind === 'audio' ? limits.audio_max_bytes : kind === 'video' ? limits.video_max_bytes : 0;
+    if (mediaMax && f.size > mediaMax) {
       this.#drop(key);
-      ui.showError(`오디오·동영상은 ${fmtMB(limits.media_max_bytes)}까지 첨부할 수 있습니다: ${f.name}`);
+      ui.showError(`${kind === 'audio' ? '오디오는' : '동영상은'} ${fmtMB(mediaMax)}까지 첨부할 수 있습니다: ${f.name}`);
       return false;
     }
-    if (kindOf(type) === 'audio') {
+    if (kind === 'audio') {
       const duration = await audioDuration(f, type);
       if (!this.chips.some((c) => c.key === key)) return false;
       if (duration !== null && duration > MAX_AUDIO_SECONDS) {

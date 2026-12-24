@@ -70,7 +70,8 @@ describe('attachment file types (docs 14)', () => {
     // A share link that allows only images and PDFs.
     expect(attachTooltip(caps(), false, ['image/png', 'image/jpeg', 'application/pdf'])).toBe('파일 첨부 (이미지, PDF)');
     expect(attachTooltip(caps({ images: false, pdf: false, attach: { text: false, container_files: false } }), true)).toBe('파일 첨부');
-    expect(attachTooltip(caps({ audio: true, video: true }), true, [], 32 << 20)).toBe('파일 첨부 (이미지, PDF, 오디오, 동영상, 텍스트·코드, 오피스 파일)\n오디오는 최대 20분\n오디오·동영상은 파일당 최대 32MB');
+    expect(attachTooltip(caps({ audio: true, video: true }), true, [], { audio_max_bytes: 32 << 20, video_max_bytes: 32 << 20 })).toBe('파일 첨부 (이미지, PDF, 오디오, 동영상, 텍스트·코드, 오피스 파일)\n오디오는 최대 20분\n오디오·동영상은 파일당 최대 32MB');
+    expect(attachTooltip(caps({ audio: true, video: true }), true, [], { audio_max_bytes: 100 << 20, video_max_bytes: 256 << 20 })).toContain('오디오는 파일당 최대 100MB\n동영상은 파일당 최대 256MB');
     expect(attachTooltip(null, true)).toBe('파일 첨부');
     expect(modelAccept(caps()).split(',')).not.toContain('audio/mpeg');
     expect(modelAccept(caps({ audio: true })).split(',')).toContain('.mp3');
