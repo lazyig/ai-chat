@@ -427,6 +427,10 @@ func rawRejected(err error) bool {
 type turnState struct {
 	next  int
 	index map[int64]int // frame<<32 | block index -> app index
+	// afterText: the last indexed block is text; hidden: a block that is not
+	// shown followed it. Text that starts then is a paragraph of its own
+	// (see startText), unlike the text blocks that citations split.
+	afterText, hidden bool
 
 	frame    int
 	pauses   int // pause_turn continuations among the frames
@@ -526,7 +530,23 @@ func (t *turnState) assign(bi int64) (int, bool) {
 	}
 	i := t.alloc()
 	t.index[key] = i
+	t.afterText, t.hidden = false, false
 	return i, true
+}
+
+// skip notes a block that is not shown.
+func (t *turnState) skip() { t.hidden = t.afterText }
+
+// startText returns the app index of text block bi, and what separates its
+// first text from the text before it.
+func (t *turnState) startText(bi int64) (i int, sep string) {
+	hidden := t.hidden
+	i, isNew := t.assign(bi)
+	if isNew && hidden {
+		sep = "\n\n"
+	}
+	t.afterText = true
+	return i, sep
 }
 
 func (t *turnState) alloc() int {

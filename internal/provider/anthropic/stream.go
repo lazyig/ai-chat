@@ -521,6 +521,7 @@ func (p *Provider) runFrame(ctx context.Context, req provider.Request, params sd
 					continue
 				}
 				if cb.Name != "web_search" && cb.Name != "web_fetch" {
+					t.skip()
 					continue // code execution under the hood (dynamic filtering): raw only
 				}
 				i, _ := t.assign(ev.Index)
@@ -564,6 +565,8 @@ func (p *Provider) runFrame(ctx context.Context, req provider.Request, params sd
 				}
 			case "text":
 				texts[ev.Index] = &textBlock{}
+			case "thinking", "redacted_thinking":
+				t.skip() // until its text is shown
 			}
 		case sdk.BetaRawContentBlockDeltaEvent:
 			switch d := ev.Delta.AsAny().(type) {
@@ -571,12 +574,13 @@ func (p *Provider) runFrame(ctx context.Context, req provider.Request, params sd
 				if d.Text == "" {
 					continue
 				}
-				if tb := texts[ev.Index]; tb != nil {
-					tb.text = append(tb.text, d.Text...)
-				}
 				streamed += len(d.Text)
-				i, _ := t.assign(ev.Index)
-				if !out(provider.Event{Type: provider.EventDelta, Index: i, Text: d.Text}) {
+				i, sep := t.startText(ev.Index)
+				text := sep + d.Text
+				if tb := texts[ev.Index]; tb != nil {
+					tb.text = append(tb.text, text...)
+				}
+				if !out(provider.Event{Type: provider.EventDelta, Index: i, Text: text}) {
 					return ended, nil
 				}
 			case sdk.BetaThinkingDelta:

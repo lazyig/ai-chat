@@ -3,6 +3,7 @@ package anthropic
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -266,6 +267,45 @@ func TestDynamicFilteringCodeStaysHidden(t *testing.T) {
 	for _, e := range r.Events {
 		if e.Part != nil && strings.HasPrefix(e.Part.Type, "code") || e.Type == provider.EventFile {
 			t.Fatalf("dynamic filtering code shown: %+v", e)
+		}
+	}
+}
+
+func TestTextAfterHiddenBlockIsSeparate(t *testing.T) {
+	start := func(i int, block string) ev {
+		return ev{"content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":%s}`, i, block)}
+	}
+	delta := func(i int, d string) ev {
+		return ev{"content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":%s}`, i, d)}
+	}
+	stop := func(i int) ev {
+		return ev{"content_block_stop", fmt.Sprintf(`{"type":"content_block_stop","index":%d}`, i)}
+	}
+	const textBlock = `{"type":"text","text":""}`
+	text := func(i int, s string) []ev {
+		return []ev{start(i, textBlock), delta(i, `{"type":"text_delta","text":"`+s+`"}`), stop(i)}
+	}
+	hidden := map[string][]ev{
+		"code":     {start(2, `{"type":"server_tool_use","id":"srvtoolu_h","name":"code_execution","input":{}}`), stop(2)},
+		"thinking": {start(2, `{"type":"thinking","thinking":"","signature":""}`), delta(2, `{"type":"thinking_delta","thinking":"hm"}`), stop(2)},
+	}
+	for name, block := range hidden {
+		evs := []ev{{"message_start", ceMsgStart}}
+		evs = append(evs, text(0, "a")...)
+		evs = append(evs, text(1, " b.")...) // split by a citation: one paragraph
+		evs = append(evs, block...)
+		evs = append(evs, text(3, "## c")...)
+		evs = append(evs, ev{"message_delta", ceMsgDelta}, ev{"message_stop", msgStop})
+		p := newTestProvider(t, &seqAPI{steps: []func(http.ResponseWriter){stream(evs...)}})
+		r := providertest.Collect(mustStream(t, p, searchReq("claude-sonnet-5-5")))
+		got := ""
+		for _, e := range r.Events {
+			if e.Type == provider.EventDelta {
+				got += e.Text
+			}
+		}
+		if r.Err != nil || got != "a b.\n\n## c" {
+			t.Errorf("%s: %q, %v", name, got, r.Err)
 		}
 	}
 }

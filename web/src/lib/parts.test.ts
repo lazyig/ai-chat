@@ -79,6 +79,10 @@ describe('displayParts', () => {
     expect(parts[1]).toEqual(text(1, '| a | '));
   });
 
+  it('keeps text apart across a gap in the indexes (a call that is not shown)', () => {
+    expect(displayParts([text(0, 'a'), text(1, 'b'), text(3, '## c')])).toEqual([text(0, 'ab'), text(3, '## c')]);
+  });
+
   it('keeps text apart that a tool call, code or thinking separates', () => {
     const parts = [text(0, 'a'), search(1), sources(2), text(3, 'b'), { i: 4, type: 'thinking', text: 't' } as Part, text(5, 'c'), text(6, 'd')];
     expect(displayParts(parts).map((p) => (p.type === 'text' ? p.text : p.type))).toEqual(['a', 'tool_call', 'sources', 'b', 'thinking', 'cd']);

@@ -39,15 +39,18 @@ export function sortedParts(parts: Part[]): Part[] {
  * cell or a bold span, so the Markdown of an answer is only whole once
  * adjacent text parts are joined (as they are: the parts are the model's
  * literal output). A sources part after text shows nothing in its place
- * (see messageSources) and does not end the text. A joined part keeps the
- * index of its first part and has no `cites`.
+ * (see messageSources) and does not end the text. A gap in the indexes does:
+ * something that is not shown ran in between. A joined part keeps the index
+ * of its first part and has no `cites`.
  */
 export function displayParts(parts: Part[]): Part[] {
   const out: Part[] = [];
+  let next = -1; // the index that continues the part before
   for (const p of sortedParts(parts)) {
     const last = out.at(-1);
-    if (last?.type !== 'text' || (p.type !== 'text' && p.type !== 'sources')) out.push(p);
+    if (last?.type !== 'text' || (p.type !== 'text' && p.type !== 'sources') || (p.type === 'text' && p.i !== next)) out.push(p);
     else if (p.type === 'text' && p.text) out[out.length - 1] = { i: last.i, type: 'text', text: last.text + p.text };
+    next = p.i + 1;
   }
   return out;
 }
