@@ -315,23 +315,23 @@ func partialString(raw []byte, key string) string {
 // FetchFile streams a generated file from the Files API (metadata first:
 // its size lets the caller stream it to storage, and files that cannot be
 // downloaded are refused).
-func (p *Provider) FetchFile(ctx context.Context, fileID string) (io.ReadCloser, int64, string, string, error) {
+func (p *Provider) FetchFile(ctx context.Context, fileID string) (io.ReadCloser, provider.FileMetadata, error) {
 	meta, err := p.client.Files.GetMetadata(ctx, fileID, sdk.FileGetMetadataParams{})
 	if err != nil {
-		return nil, 0, "", "", p.userError(ctx, err)
+		return nil, provider.FileMetadata{}, p.userError(ctx, err)
 	}
 	if !meta.Downloadable {
-		return nil, 0, "", "", provider.NewError(provider.KindProvider, "Anthropic", 0, "the generated file is not downloadable")
+		return nil, provider.FileMetadata{}, provider.NewError(provider.KindProvider, "Anthropic", 0, "the generated file is not downloadable")
 	}
 	res, err := p.client.Files.Download(ctx, fileID, sdk.FileDownloadParams{})
 	if err != nil {
-		return nil, 0, "", "", p.userError(ctx, err)
+		return nil, provider.FileMetadata{}, p.userError(ctx, err)
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
-		return nil, 0, "", "", provider.NewError(provider.KindProvider, "Anthropic", res.StatusCode, "downloading the generated file failed")
+		return nil, provider.FileMetadata{}, provider.NewError(provider.KindProvider, "Anthropic", res.StatusCode, "downloading the generated file failed")
 	}
-	return res.Body, meta.SizeBytes, meta.Filename, meta.MimeType, nil
+	return res.Body, provider.FileMetadata{Size: meta.SizeBytes, Name: meta.Filename, MIME: meta.MimeType}, nil
 }
 
 // ReusableContainer returns the code execution container of a stored raw

@@ -171,15 +171,15 @@ func containerFileRef(containerID, fileID string) string {
 // FetchFile downloads a generated file via the container Files API. The
 // reference must contain OpenAI identifiers, not a path or URL supplied by
 // the model. Check the size through metadata before opening the content.
-func (p *Provider) FetchFile(ctx context.Context, ref string) (io.ReadCloser, int64, string, string, error) {
+func (p *Provider) FetchFile(ctx context.Context, ref string) (io.ReadCloser, provider.FileMetadata, error) {
 	container, file, ok := strings.Cut(ref, ":")
 	if !ok || !containerIDPattern.MatchString(container) || !containerFileIDPattern.MatchString(file) {
-		return nil, 0, "", "", provider.NewError(provider.KindAttachment, "OpenAI", 0, "invalid container file reference")
+		return nil, provider.FileMetadata{}, provider.NewError(provider.KindAttachment, "OpenAI", 0, "invalid container file reference")
 	}
 	endpoint := "containers/" + container + "/files/" + file
 	resp, err := p.request(ctx, http.MethodGet, endpoint, nil, "")
 	if err != nil {
-		return nil, 0, "", "", err
+		return nil, provider.FileMetadata{}, err
 	}
 	var meta struct {
 		ID          string `json:"id"`
@@ -190,18 +190,18 @@ func (p *Provider) FetchFile(ctx context.Context, ref string) (io.ReadCloser, in
 	err = json.NewDecoder(io.LimitReader(resp.Body, maxFileMetadata)).Decode(&meta)
 	resp.Body.Close()
 	if err != nil || meta.ID != file || meta.ContainerID != container || meta.Bytes < 0 {
-		return nil, 0, "", "", provider.NewError(provider.KindAttachment, "OpenAI", 0, "invalid container file metadata")
+		return nil, provider.FileMetadata{}, provider.NewError(provider.KindAttachment, "OpenAI", 0, "invalid container file metadata")
 	}
 	content, err := p.request(ctx, http.MethodGet, endpoint+"/content", nil, "")
 	if err != nil {
-		return nil, 0, "", "", err
+		return nil, provider.FileMetadata{}, err
 	}
 	if content.ContentLength >= 0 && content.ContentLength != meta.Bytes {
 		content.Body.Close()
-		return nil, 0, "", "", provider.NewError(provider.KindAttachment, "OpenAI", 0, "container file size mismatch")
+		return nil, provider.FileMetadata{}, provider.NewError(provider.KindAttachment, "OpenAI", 0, "container file size mismatch")
 	}
 	name := path.Base(meta.Path)
-	return content.Body, meta.Bytes, name, content.Header.Get("Content-Type"), nil
+	return content.Body, provider.FileMetadata{Size: meta.Bytes, Name: name, MIME: content.Header.Get("Content-Type"), Path: meta.Path}, nil
 }
 
 var (

@@ -92,10 +92,13 @@ effort, 웹 검색과 페이지 읽기, 코드 실행과 그것이 만든 파일
 - **Claude:** 코드 실행 도구(bash와 파일 편집). 컨테이너는 같은 대화의 다음 턴에서
   다시 쓰고, 만료됐으면 새로 만듭니다.
 - **Gemini:** `code_execution` 도구(Python).
+- **OpenAI:** Responses API의 Code Interpreter 도구(Python).
 - 실행 단계마다 stdout, stderr, 종료 코드가 담긴 코드 카드가 보입니다.
-- 코드 실행이 만든 파일(Anthropic Files API에서 내려받거나 Gemini가 인라인으로
-  준 이미지)은 `generated` 첨부로 저장합니다. 이미지는 다음 메시지의 첨부로 다시
-  쓸 수 있습니다.
+- 코드 실행이 만든 파일(Anthropic Files API, Gemini 인라인 이미지, OpenAI 컨테이너
+  파일 인용)은 `generated` 첨부로 저장합니다. 샌드박스 링크는 원본 컨테이너 경로로
+  해당 메시지에 저장된 파일과 연결합니다. OpenAI 답변에 파일 인용이 없는 링크는
+  해당 턴의 컨테이너에서 경로가 정확히 일치하는 생성 파일을 찾습니다. 이미지는
+  본문에 표시하고 다음 메시지의 첨부로 다시 쓸 수 있습니다.
 - 파일 저장은 모델이 끝난 뒤 `FINALIZE_TIMEOUT` 안에서 하며, 그동안 스트림 리스를
   유지합니다. 저장하지 못한 파일은 카드에 표시합니다.
 

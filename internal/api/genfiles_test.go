@@ -19,10 +19,10 @@ import (
 
 // hangingFetch returns a body that blocks until the saver is cancelled and
 // reports that cancellation on done.
-func hangingFetch(png []byte, done chan<- time.Time) func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
-	return func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+func hangingFetch(png []byte, done chan<- time.Time) func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
+	return func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		go func() { <-ctx.Done(); done <- time.Now() }()
-		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: time.Hour}, int64(len(png)), "x.png", "image/png", nil
+		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: time.Hour}, provider.FileMetadata{Size: int64(len(png)), Name: "x.png", MIME: "image/png"}, nil
 	}
 }
 
@@ -143,8 +143,8 @@ func TestFileSaverBodyLongerThanMetadata(t *testing.T) {
 	store := newFakeStore()
 	body := bytes.Repeat([]byte("a,b\n"), 1250)
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
-	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
-		return io.NopCloser(bytes.NewReader(body)), 100, "d.csv", "text/csv", nil
+	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
+		return io.NopCloser(bytes.NewReader(body)), provider.FileMetadata{Size: 100, Name: "d.csv", MIME: "text/csv"}, nil
 	}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_d", Account: "acct"})
 	_, ts, st := attachServer(t, store, Options{}, p)
@@ -300,14 +300,14 @@ func TestFileSaverRejectedTurnKeepsPendingFiles(t *testing.T) {
 	release := make(chan struct{})
 	png := providertest.LabelPNG("K", 2)
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
-	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		go func() { <-ctx.Done(); done <- time.Now() }()
 		select {
 		case <-release:
 		case <-ctx.Done():
-			return nil, 0, "", "", ctx.Err()
+			return nil, provider.FileMetadata{}, ctx.Err()
 		}
-		return io.NopCloser(bytes.NewReader(png)), int64(len(png)), "k.png", "image/png", nil
+		return io.NopCloser(bytes.NewReader(png)), provider.FileMetadata{Size: int64(len(png)), Name: "k.png", MIME: "image/png"}, nil
 	}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_k"})
 	_, ts, _ := attachServer(t, store, Options{FinalizeTimeout: 30 * time.Second}, p)

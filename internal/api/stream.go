@@ -291,11 +291,13 @@ func (s *Server) generate(w http.ResponseWriter, r *http.Request, turn db.Turn, 
 		if part != nil && part.Type == db.PartCodeResult {
 			part.setField("files", append(part.listField("files"), r.meta.ID))
 		} else {
-			// A file of its own (Gemini inline image): the part exists once
-			// the file is stored.
+			// A file of its own: the part exists once the file is stored.
 			part = acc.get(r.index, db.PartFile)
 			part.Type = db.PartFile
 			part.setField("attachment_id", r.meta.ID)
+			if r.path != "" {
+				part.setField("sandbox_path", r.path)
+			}
 		}
 		sw.event("part_end", map[string]any{"i": r.index, "part": partJSON(part)})
 		sw.event("file", map[string]any{"i": r.index, "attachment": r.meta})

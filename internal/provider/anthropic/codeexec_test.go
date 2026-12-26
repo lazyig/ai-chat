@@ -324,19 +324,19 @@ func TestFetchFile(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"file_up","type":"file","filename":"in.pdf","mime_type":"application/pdf","size_bytes":4,"created_at":"2026-10-21T00:00:00Z","downloadable":false}`)
 	})
 	p := newTestProvider(t, mux)
-	body, size, name, mt, err := p.FetchFile(context.Background(), "file_ok")
+	body, meta, err := p.FetchFile(context.Background(), "file_ok")
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(body)
 	body.Close()
-	if string(b) != "\x89PNG" || size != 4 || name != "plot.png" || mt != "image/png" {
-		t.Fatalf("%q %d %s %s", b, size, name, mt)
+	if string(b) != "\x89PNG" || meta.Size != 4 || meta.Name != "plot.png" || meta.MIME != "image/png" {
+		t.Fatalf("%q %d %s %s", b, meta.Size, meta.Name, meta.MIME)
 	}
-	if _, _, _, _, err := p.FetchFile(context.Background(), "file_up"); err == nil {
+	if _, _, err := p.FetchFile(context.Background(), "file_up"); err == nil {
 		t.Fatal("non-downloadable file fetched")
 	}
-	if _, _, _, _, err := p.FetchFile(context.Background(), "file_missing"); err == nil {
+	if _, _, err := p.FetchFile(context.Background(), "file_missing"); err == nil {
 		t.Fatal("missing file fetched")
 	}
 }

@@ -237,3 +237,37 @@ func TestResponsesCancellation(t *testing.T) {
 		t.Fatal("stream not closed")
 	}
 }
+
+func TestSandboxLinkWithoutAnnotation(t *testing.T) {
+	const answer = "![chart](sandbox:/mnt/data/folder/report%20one.png) [private](sandbox:/mnt/data/input.txt)"
+	var listed atomic.Int32
+	p := newMock(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/responses":
+			writeEvents(w,
+				`{"type":"response.output_item.done","output_index":0,"item":{"type":"code_interpreter_call","container_id":"cntr_abc","code":"plot()","status":"completed"}}`,
+				fmt.Sprintf(`{"type":"response.output_item.done","output_index":1,"item":{"type":"message","content":[{"type":"output_text","text":%q,"annotations":[]}]}}`, answer),
+				`{"type":"response.completed","response":{"output":[],"usage":{"input_tokens":18,"output_tokens":9}}}`)
+		case "/v1/containers/cntr_abc/files":
+			listed.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"object":"list","has_more":false,"data":[{"id":"cfile_valid","container_id":"cntr_abc","path":"/mnt/data/folder/report one.png","source":"assistant"},{"id":"cfile_input","container_id":"cntr_abc","path":"/mnt/data/input.txt","source":"user"},{"id":"cfile_other","container_id":"cntr_abc","path":"/mnt/data/other/report one.png","source":"assistant"},{"id":"cfile_foreign","container_id":"cntr_other","path":"/mnt/data/folder/report one.png","source":"assistant"}]}`)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	es := collect(t, p, provider.Request{Model: "gpt-6.3-astra", Messages: []provider.Message{{Role: "user", Content: "plot"}}, Tools: provider.Tools{CodeExecution: true}})
+	var refs []string
+	for _, e := range es {
+		if e.Type == provider.EventFile {
+			refs = append(refs, e.File.ProviderFile)
+		}
+		if e.Type == provider.EventError {
+			t.Fatal(e.Err)
+		}
+	}
+	if listed.Load() != 1 || len(refs) != 1 || refs[0] != "cntr_abc:cfile_valid" || es[len(es)-1].Type != provider.EventDone {
+		t.Fatalf("listed=%d, refs=%v, events=%v", listed.Load(), refs, es)
+	}
+}

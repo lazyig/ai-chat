@@ -1,9 +1,14 @@
 <script lang="ts">
   import { codeWrap, mdLibs, renderBlock, setCodeWrap } from '../../markdown.svelte';
   import { splitBlocks } from '../../markdownBlocks';
+  import type { AttachmentMeta } from '../../types';
   import { copyText, ui } from '../../state/ui.svelte';
 
-  let { content, streaming = false }: { content: string; streaming?: boolean } = $props();
+  let { content, streaming = false, sandboxFiles }: {
+    content: string;
+    streaming?: boolean;
+    sandboxFiles?: ReadonlyMap<string, AttachmentMeta>;
+  } = $props();
 
   // Content is rendered per top-level block (splitBlocks): finished blocks
   // come from the shared render cache (renderBlock) and only the growing
@@ -17,8 +22,8 @@
   const parts = $derived.by(() => {
     void mdLibs.version;
     const { blocks, tail } = splitBlocks(content);
-    const out = blocks.map((b) => renderBlock(b));
-    if (tail) out.push(renderBlock(tail, streaming));
+    const out = blocks.map((b) => renderBlock(b, false, sandboxFiles));
+    if (tail) out.push(renderBlock(tail, streaming, sandboxFiles));
     return out;
   });
 

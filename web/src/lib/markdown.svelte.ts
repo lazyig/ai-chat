@@ -10,6 +10,9 @@ import { ui } from './state/ui.svelte';
 import { load, save } from './storage';
 import { chunkFailed } from './chunkFailed';
 import { markdownRules } from './markdownRules';
+import { attachmentURL } from './api';
+import { IMAGE_TYPES } from './filetypes';
+import type { AttachmentMeta } from './types';
 
 export const mdLibs = $state({ version: 0 });
 
@@ -290,6 +293,7 @@ interface RenderCtx {
   nonce: string;
   /** Rendering a message that is still streaming (see renderMarkdown). */
   streaming: boolean;
+  sandboxFiles?: ReadonlyMap<string, AttachmentMeta>;
 }
 let ctx: RenderCtx = { slots: [], nonce: '', streaming: false };
 
@@ -323,6 +327,19 @@ function renderMath(tex: string, display: boolean): string {
     }),
   );
   return slot(display ? `<div class="math-block">${html}</div>` : html);
+}
+
+// Resolve only a provider path bound to a successfully stored attachment
+// of this message. Never interpret an arbitrary sandbox URI as a web URL.
+function sandboxFile(href: string): AttachmentMeta | undefined {
+  if (!href.startsWith('sandbox:/')) return;
+  const raw = href.slice('sandbox:'.length).replace(/^\/\/\//, '/');
+  if (!raw.startsWith('/') || raw.startsWith('//') || /[?#]/.test(raw)) return;
+  try {
+    return ctx.sandboxFiles?.get(decodeURIComponent(raw));
+  } catch {
+    return undefined;
+  }
 }
 
 /** data: images and same-origin URLs load; remote images (tracking pixels) become links. */
@@ -430,14 +447,24 @@ const marked = new Marked({
   breaks: false,
   async: false,
   extensions: [mathBlock, mathInline],
+  walkTokens(token) {
+    if (token.type === 'link') {
+      const link = token as Tokens.Link;
+      const file = sandboxFile(link.href);
+      if (file) link.href = attachmentURL(file.id, true);
+    }
+  },
   renderer: {
     code(tok: Tokens.Code) {
       return renderCode(tok.text.replace(/\n$/, ''), tok.lang ?? '', isOpenFence(tok.raw));
     },
     image(tok: Tokens.Image) {
       const alt = escapeHtml(tok.text || '');
-      const href = escapeHtml(tok.href || '');
-      if (tok.href && isSafeImageSrc(tok.href)) {
+      const file = sandboxFile(tok.href || '');
+      const preview = file && IMAGE_TYPES.includes(file.mime_type) && !!file.width && !!file.height;
+      const src = file ? attachmentURL(file.id, !preview) : tok.href;
+      const href = escapeHtml(src || '');
+      if ((file ? preview : src) && isSafeImageSrc(src)) {
         return `<img src="${href}" alt="${alt}"${tok.title ? ` title="${escapeHtml(tok.title)}"` : ''} loading="lazy">`;
       }
       return `<a href="${href}" class="remote-image">${alt || href}</a>`;
@@ -510,12 +537,13 @@ function purify(html: string): string {
  * lazy loads. `streaming`: the text is still growing (an unclosed code
  * fence is shown without highlighting).
  */
-export function renderMarkdown(src: string, opts: { streaming?: boolean } = {}): string {
+export function renderMarkdown(src: string, opts: { streaming?: boolean; sandboxFiles?: ReadonlyMap<string, AttachmentMeta> } = {}): string {
   const prev = ctx;
   const c: RenderCtx = {
     slots: [],
     nonce: Math.random().toString(36).slice(2, 12) + Date.now().toString(36),
     streaming: !!opts.streaming,
+    sandboxFiles: opts.sandboxFiles,
   };
   ctx = c;
   try {
@@ -535,12 +563,17 @@ export function renderMarkdown(src: string, opts: { streaming?: boolean } = {}):
  * and re-renders by library version and text. A piece that is still
  * streaming is not cached (it changes every frame).
  */
-export function renderBlock(text: string, streaming = false): string {
-  if (streaming) return renderMarkdown(text, { streaming: true });
-  const key = mdLibs.version + '\u0000' + text;
+export function renderBlock(text: string, streaming = false, sandboxFiles?: ReadonlyMap<string, AttachmentMeta>): string {
+  if (streaming) return renderMarkdown(text, { streaming: true, sandboxFiles });
+  // The same Markdown in another answer may resolve to a different file.
+  // Include only the bindings needed by blocks containing sandbox links.
+  const refs = text.includes('sandbox:') && sandboxFiles?.size
+    ? JSON.stringify([...sandboxFiles].map(([path, a]) => [path, attachmentURL(a.id), a.mime_type, a.width, a.height]))
+    : '';
+  const key = mdLibs.version + '\u0000' + refs + '\u0000' + text;
   let html = blockCache.get(key);
   if (html === undefined) {
-    html = renderMarkdown(text);
+    html = renderMarkdown(text, { sandboxFiles });
     blockCache.set(key, html);
   }
   return html;

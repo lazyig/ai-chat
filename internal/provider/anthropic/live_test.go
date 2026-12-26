@@ -320,12 +320,12 @@ func TestLiveCodeExecution(t *testing.T) {
 		t.Fatal("no code execution parts")
 	}
 	for _, id := range fileIDs {
-		body, size, name, mt, err := p.FetchFile(context.Background(), id)
+		body, meta, err := p.FetchFile(context.Background(), id)
 		if err != nil {
 			t.Fatalf("fetch %s: %v", id, err)
 		}
 		body.Close()
-		t.Logf("file %s: %s %s %d bytes", id, name, mt, size)
+		t.Logf("file %s: %s %s %d bytes", id, meta.Name, meta.MIME, meta.Size)
 	}
 	container := p.ReusableContainer(raw)
 	t.Logf("container %q", container)

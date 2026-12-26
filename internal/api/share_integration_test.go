@@ -835,11 +835,11 @@ func TestShareWatcherFailsClosed(t *testing.T) {
 func TestShareRevocationCancelsFileSaver(t *testing.T) {
 	e := newShareEnv(t, envConfig{})
 	fetchStarted, fetchCancelled := make(chan struct{}), make(chan struct{})
-	e.prov.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+	e.prov.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		close(fetchStarted)
 		<-ctx.Done()
 		close(fetchCancelled)
-		return nil, 0, "", "", ctx.Err()
+		return nil, provider.FileMetadata{}, ctx.Err()
 	}
 	e.prov.run = func(ctx context.Context, req provider.Request, ch chan<- provider.Event) {
 		ch <- provider.Event{Type: provider.EventUsage, Usage: provider.Usage{InputTokens: 3, InputFinal: true}}

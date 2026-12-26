@@ -132,6 +132,24 @@
   const generated = $derived(message.role === 'assistant' ? (message.attachments ?? []) : []);
   const canUseFiles = $derived(!!models.limits?.attachments && message.conversation_id === view.id && message.status !== 'streaming');
   const fileOf = (id: string) => generated.filter((a) => a.id === id);
+  // Sandbox paths are meaningful only inside the assistant message that
+  // owns the saved attachment. A path reused by different containers is ambiguous.
+  const sandboxFiles = $derived.by(() => {
+    const files = new Map(generated.map((a) => [a.id, a]));
+    const refs = new Map<string, (typeof generated)[number]>();
+    const ambiguous = new Set<string>();
+    for (const p of message.parts ?? []) {
+      if (p.type !== 'file' || !p.sandbox_path) continue;
+      const file = files.get(p.attachment_id);
+      if (!file || ambiguous.has(p.sandbox_path)) continue;
+      const previous = refs.get(p.sandbox_path);
+      if (previous && previous.id !== file.id) {
+        refs.delete(p.sandbox_path);
+        ambiguous.add(p.sandbox_path);
+      } else refs.set(p.sandbox_path, file);
+    }
+    return refs;
+  });
   /**
    * Generated files no part refers to (e.g. published right before a crash,
    * so the saved parts never listed them): shown after the parts.
@@ -444,7 +462,7 @@
           <ThinkingBlock text={p.text} active={streaming && last} answering={!last} />
         {:else if b.part.type === 'text'}
           {@const p = b.part}
-          {#if p.text}<Markdown content={p.text} streaming={streaming && last} />{/if}
+          {#if p.text}<Markdown content={p.text} streaming={streaming && last} {sandboxFiles} />{/if}
         {:else if b.part.type === 'tool_call'}
           {@const p = b.part}
           <SearchLine part={p} />
@@ -472,7 +490,7 @@
         <Sources sources={sources.web} queries={sources.queries} {suggestionFor} />
       {/if}
     {:else if message.content}
-      <Markdown content={message.content} {streaming} />
+      <Markdown content={message.content} {streaming} {sandboxFiles} />
     {:else if streaming}
       {@render waitStatus()}
     {/if}

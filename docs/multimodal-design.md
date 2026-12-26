@@ -110,10 +110,14 @@ Both are per-conversation settings.
 - **Claude:** the code execution tool (bash and file editing). The container
   is reused across turns of a conversation and recreated when it expires.
 - **Gemini:** the `code_execution` tool (Python).
+- **OpenAI:** the Responses API Code Interpreter tool (Python).
 - Each step is shown as a code card with stdout, stderr and the exit code.
-- Files created by code execution (downloaded from the Anthropic Files API,
-  or inline images from Gemini) are stored as `generated` attachments.
-  Images can be reused as attachments in the next message.
+- Files created by code execution (Anthropic Files API, Gemini inline images,
+  or OpenAI container file citations) are stored as `generated` attachments.
+  A sandbox link in the answer resolves to the stored file of that message
+  using its original container path. For OpenAI, if a link has no file citation,
+  the server looks for an exact, assistant-created file in the turn's containers.
+  Images can be displayed inline and reused as attachments in the next message.
 - Saving those files happens after the model finishes, within
   `FINALIZE_TIMEOUT`; the stream lease is kept alive meanwhile. Files that
   could not be saved are reported on the card.
