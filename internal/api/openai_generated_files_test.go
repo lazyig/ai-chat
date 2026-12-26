@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -35,9 +36,10 @@ func TestOpenAIGeneratedFileSandboxPath(t *testing.T) {
 			send(`{"type":"response.completed","response":{"output":[],"usage":{"input_tokens":10,"output_tokens":10}}}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/containers/cntr_test/files/cfile_plot":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"id":"cfile_plot","container_id":"cntr_test","bytes":%d,"path":%q,"source":"assistant"}`, len(png), sandboxPath)
+			fmt.Fprintf(w, `{"id":"cfile_plot","container_id":"cntr_test","bytes":null,"path":%q,"source":"assistant"}`, sandboxPath)
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/containers/cntr_test/files/cfile_plot/content":
 			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Length", strconv.Itoa(len(png)))
 			_, _ = w.Write(png)
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
