@@ -52,8 +52,8 @@ type FileDeleter interface {
 }
 
 // GeneratedFile is a file produced by server-side code execution: either
-// in memory (Gemini inline data, Data) or a provider file to download
-// (Anthropic Files API id, ProviderFile; see FileFetcher).
+// in memory (Data) or a file in the provider's file store to download
+// (ProviderFile; see FileFetcher).
 type GeneratedFile struct {
 	Name, MIME   string
 	Data         []byte
@@ -63,9 +63,14 @@ type GeneratedFile struct {
 	Account string
 }
 
-// FileFetcher is implemented by providers whose generated files live in a
-// provider file store (Anthropic). FetchFile streams one file; size is its
-// length (from the file's metadata), name and mime as reported.
+// FileMetadata describes a downloaded generated file. Path is the original
+// provider sandbox path when available, distinct from the display name.
+type FileMetadata struct {
+	Size             int64
+	Name, MIME, Path string
+}
+
+// FileFetcher streams a generated file from a provider's file store.
 type FileFetcher interface {
-	FetchFile(ctx context.Context, fileID string) (body io.ReadCloser, size int64, name, mime string, err error)
+	FetchFile(ctx context.Context, fileID string) (io.ReadCloser, FileMetadata, error)
 }

@@ -128,17 +128,17 @@ func TestContainerFile(t *testing.T) {
 	}))
 	defer server.Close()
 	p := New(Options{APIKey: "test-key", BaseURL: server.URL})
-	body, size, name, mt, err := p.FetchFile(context.Background(), containerFileRef("cntr_123", "cfile_abc"))
+	body, meta, err := p.FetchFile(context.Background(), containerFileRef("cntr_123", "cfile_abc"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer body.Close()
 	b, err := io.ReadAll(body)
-	if err != nil || size != 5 || name != "report.csv" || mt != "text/csv" || string(b) != "a,b\n1" {
-		t.Fatalf("file = %q, %d, %q, %q, %v", b, size, name, mt, err)
+	if err != nil || meta.Size != 5 || meta.Name != "report.csv" || meta.MIME != "text/csv" || meta.Path != "/mnt/data/report.csv" || string(b) != "a,b\n1" {
+		t.Fatalf("file = %q, %d, %q, %q, %v", b, meta.Size, meta.Name, meta.MIME, err)
 	}
 	for _, ref := range []string{"https://other.test/files", "cntr_123:../cfile", "cntr_123:cfile_x?secret=example"} {
-		if _, _, _, _, err := p.FetchFile(context.Background(), ref); err == nil || strings.Contains(err.Error(), "secret") {
+		if _, _, err := p.FetchFile(context.Background(), ref); err == nil || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("invalid reference error = %v", err)
 		}
 	}

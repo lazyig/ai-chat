@@ -208,7 +208,7 @@ func (p *Provider) round(ctx context.Context, body object, req provider.Request,
 						}
 						ps = parts[k]
 					}
-					if ps != nil && !t.annotations(ps.index, txt, c.Annotations) {
+					if ps != nil && (!t.annotations(ps.index, txt, c.Annotations) || !p.recoverSandboxFiles(ctx, t, txt, c.Annotations)) {
 						return response{}, "", ctx.Err()
 					}
 				}

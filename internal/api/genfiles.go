@@ -21,7 +21,7 @@ import (
 )
 
 // Generated files (docs/multimodal-design.md 3.2, 4.4): code execution
-// output (Anthropic Files API ids, Gemini inline images) is stored as
+// output (provider-hosted files or inline images) is stored as
 // attachments of kind "generated" while the turn streams and finalizes. One
 // goroutine per turn saves them one at a time: download (or the in-memory
 // bytes) -> single S3 PUT -> storage reservation + publish transaction
@@ -46,6 +46,7 @@ type fileJob struct {
 type fileResult struct {
 	index int
 	meta  db.AttachmentMeta
+	path  string
 	mem   int64 // in-memory bytes this job held
 	err   error
 }
@@ -139,7 +140,7 @@ func (f *fileSaver) run() {
 		if err := f.ctx.Err(); err != nil {
 			r.err = err
 		} else {
-			r.meta, n, r.err = f.save(j.file, stored)
+			r.meta, n, r.path, r.err = f.save(j.file, stored)
 			stored += n
 		}
 		if j.release != nil {
@@ -173,40 +174,42 @@ func (f *fileSaver) dropProviderCopy(gf *provider.GeneratedFile) {
 // the row could not be looked up either.
 var errPublishUnknown = errors.New("the generated file's publish outcome is unknown")
 
-// save stores one file and publishes it; it returns the stored size.
-func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.AttachmentMeta, int64, error) {
+// save publishes one file and returns its stored size and original sandbox path.
+func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.AttachmentMeta, int64, string, error) {
 	s, ctx := f.s, f.ctx
 	var (
-		body io.Reader
-		size int64
-		name = gf.Name
-		mt   = gf.MIME
+		body        io.Reader
+		size        int64
+		name        = gf.Name
+		mt          = gf.MIME
+		sandboxPath string
 	)
 	if gf.ProviderFile == "" {
 		body, size = bytes.NewReader(gf.Data), int64(len(gf.Data))
 	} else {
 		if f.fetch == nil {
-			return db.AttachmentMeta{}, 0, errors.New("this provider's files cannot be downloaded")
+			return db.AttachmentMeta{}, 0, "", errors.New("this provider's files cannot be downloaded")
 		}
-		rc, n, fname, fmime, err := f.fetch.FetchFile(ctx, gf.ProviderFile)
+		rc, meta, err := f.fetch.FetchFile(ctx, gf.ProviderFile)
 		if err != nil {
-			return db.AttachmentMeta{}, 0, err
+			return db.AttachmentMeta{}, 0, "", err
 		}
 		defer rc.Close()
-		body, size, name, mt = rc, n, fname, fmime
+		body, size, name, mt = rc, meta.Size, meta.Name, meta.MIME
+		sandboxPath = meta.Path
 	}
 	if size <= 0 {
-		return db.AttachmentMeta{}, 0, errors.New("the generated file is empty")
+		return db.AttachmentMeta{}, 0, "", errors.New("the generated file is empty")
 	}
 	if size > s.opts.GeneratedFileMaxBytes {
-		return db.AttachmentMeta{}, 0, fmt.Errorf("the generated file is too large (%d bytes, max %d)", size, s.opts.GeneratedFileMaxBytes)
+		return db.AttachmentMeta{}, 0, "", fmt.Errorf("the generated file is too large (%d bytes, max %d)", size, s.opts.GeneratedFileMaxBytes)
 	}
 	if stored+size > s.opts.GeneratedTurnMaxBytes {
-		return db.AttachmentMeta{}, 0, fmt.Errorf("the generated files of this answer exceed %d bytes", s.opts.GeneratedTurnMaxBytes)
+		return db.AttachmentMeta{}, 0, "", fmt.Errorf("the generated files of this answer exceed %d bytes", s.opts.GeneratedTurnMaxBytes)
 	}
 	st := s.objects()
 	if st == nil {
-		return db.AttachmentMeta{}, 0, errors.New("attachment storage is not available")
+		return db.AttachmentMeta{}, 0, "", errors.New("attachment storage is not available")
 	}
 
 	// state of the cleanup: the object exists (key), its bytes are reserved,
@@ -273,26 +276,26 @@ func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.Attachmen
 	if err != nil {
 		rcancel()
 		unlock = nil
-		return db.AttachmentMeta{}, 0, err
+		return db.AttachmentMeta{}, 0, "", err
 	}
 	if f.linkID != "" {
 		if err := s.store.ReserveShareStorage(rctx, f.linkID, size, s.opts.Share.AttachQuotaBytes); err != nil {
 			rcancel()
-			return db.AttachmentMeta{}, 0, err
+			return db.AttachmentMeta{}, 0, "", err
 		}
 		reservedShare = true
 	}
 	err = s.store.ReserveStorage(rctx, size, s.opts.Attach.QuotaBytes)
 	rcancel()
 	if err != nil {
-		return db.AttachmentMeta{}, 0, err
+		return db.AttachmentMeta{}, 0, "", err
 	}
 	reserved = true
 
 	br := bufio.NewReaderSize(body, sniffBytes)
 	head, err := br.Peek(int(min(size, sniffBytes)))
 	if err != nil && !errors.Is(err, io.EOF) {
-		return db.AttachmentMeta{}, 0, err
+		return db.AttachmentMeta{}, 0, "", err
 	}
 	// The provider's type is not trusted: only a sniffed raster image is an
 	// image (served inline); everything else gets a display type from its
@@ -313,16 +316,16 @@ func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.Attachmen
 	hash := sha256.New()
 	cr := &countingReader{r: br, h: hash}
 	if err := st.Put(ctx, key, cr, size, mt); err != nil {
-		return db.AttachmentMeta{}, 0, fmt.Errorf("storing the generated file: %s", provider.StripURLQuery(err.Error()))
+		return db.AttachmentMeta{}, 0, "", fmt.Errorf("storing the generated file: %s", provider.StripURLQuery(err.Error()))
 	}
 	if cr.n != size {
-		return db.AttachmentMeta{}, 0, fmt.Errorf("the generated file is %d bytes, not %d", cr.n, size)
+		return db.AttachmentMeta{}, 0, "", fmt.Errorf("the generated file is %d bytes, not %d", cr.n, size)
 	}
 	// The body must end where its metadata says (a longer one would be
 	// stored cut off).
 	var one [1]byte
 	if n, _ := br.Read(one[:]); n > 0 {
-		return db.AttachmentMeta{}, 0, fmt.Errorf("the generated file is longer than its declared %d bytes", size)
+		return db.AttachmentMeta{}, 0, "", fmt.Errorf("the generated file is longer than its declared %d bytes", size)
 	}
 
 	// Publish under the storage lock taken before the PUT.
@@ -340,10 +343,10 @@ func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.Attachmen
 	meta, err := s.store.PublishGeneratedFile(dctx, f.msgID, n)
 	if err == nil {
 		kept = true
-		return meta, size, nil
+		return meta, size, sandboxPath, nil
 	}
 	if errors.Is(err, db.ErrNotStreaming) {
-		return db.AttachmentMeta{}, 0, err
+		return db.AttachmentMeta{}, 0, "", err
 	}
 	// A lost reply may hide a commit: look the row up by its object key.
 	vctx, vcancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -352,9 +355,9 @@ func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.Attachmen
 	switch {
 	case lerr == nil:
 		kept = true // committed after all: a stored file of this answer
-		return got, size, nil
+		return got, size, sandboxPath, nil
 	case errors.Is(lerr, db.ErrNotFound):
-		return db.AttachmentMeta{}, 0, err // not committed: cleaned up
+		return db.AttachmentMeta{}, 0, "", err // not committed: cleaned up
 	}
 	// Unknown: queue a conditional deletion that carries no bytes (the
 	// worker skips it if a row has the key). Byte rule: the reservation
@@ -365,7 +368,7 @@ func (f *fileSaver) save(gf *provider.GeneratedFile, stored int64) (db.Attachmen
 		slog.Warn("queue a conditional deletion of a generated file (reconcile will settle it)", "key", key, "err", qerr)
 	}
 	kept = true
-	return db.AttachmentMeta{}, size, fmt.Errorf("%w: %v", errPublishUnknown, err)
+	return db.AttachmentMeta{}, size, "", fmt.Errorf("%w: %v", errPublishUnknown, err)
 }
 
 // displayType is the stored type of a generated file that is not a sniffed

@@ -212,3 +212,52 @@ describe('long user messages', () => {
     expect($('[data-clamp-toggle]')).toBeNull();
   });
 });
+
+describe('sandbox file links in assistant Markdown', () => {
+  const path = '/mnt/data/charts/my report.png';
+  const text = '![chart](sandbox:/mnt/data/charts/my%20report.png)\n\n[Download](sandbox:/mnt/data/charts/my%20report.png)\n\n![unbound](sandbox:/mnt/data/other/my%20report.png)';
+  const attachment = (id: string) => ({ id, filename: 'my report.png', mime_type: 'image/png', size_bytes: 123, width: 50, height: 50 });
+  const answer = (id: string): Message => msg({
+    provider: 'openai',
+    content: text,
+    parts: [{ i: 0, type: 'text', text }, { i: 1, type: 'file', attachment_id: id, sandbox_path: path }],
+    attachments: [attachment(id)],
+  });
+
+  it('renders the stored raster inline and downloads the same file after reload', () => {
+    render({ message: answer('first'), isLast: true });
+    expect($('.markdown img[alt="chart"]')?.getAttribute('src')).toBe('/api/attachments/first');
+    expect($('.markdown a[href="/api/attachments/first?download=1"]')?.textContent).toBe('Download');
+    expect($('.markdown img[alt="unbound"]')).toBeNull();
+    unmount(comp!);
+    comp = undefined;
+    target.innerHTML = '';
+    render({ message: JSON.parse(JSON.stringify(answer('second'))), isLast: true });
+    // Cached Markdown must never contain another message's attachment.
+    expect($('.markdown img[alt="chart"]')?.getAttribute('src')).toBe('/api/attachments/second');
+    expect($('.markdown a[href="/api/attachments/first?download=1"]')).toBeNull();
+  });
+
+  it('does not resolve a missing, foreign or ambiguous attachment', () => {
+    const m = answer('one');
+    m.parts!.push({ i: 2, type: 'file', attachment_id: 'two', sandbox_path: path });
+    m.attachments!.push(attachment('two'));
+    render({ message: m, isLast: true });
+    expect($('.markdown img[alt="chart"]')).toBeNull();
+    expect($('.markdown a[href^="/api/attachments/"]')).toBeNull();
+    unmount(comp!);
+    comp = undefined;
+    target.innerHTML = '';
+    render({ message: { ...answer('one'), attachments: [attachment('other')] }, isLast: true });
+    expect($('.markdown img[alt="chart"]')).toBeNull();
+    expect($('.markdown a[href^="/api/attachments/"]')).toBeNull();
+  });
+
+  it('downloads non-images instead of embedding them as images', () => {
+    const m = answer('csv');
+    m.attachments = [{ id: 'csv', filename: 'report.csv', mime_type: 'text/csv', size_bytes: 99, width: null, height: null }];
+    render({ message: m, isLast: true });
+    expect($('.markdown img[alt="chart"]')).toBeNull();
+    expect($('.markdown a[href="/api/attachments/csv?download=1"]')).not.toBeNull();
+  });
+});

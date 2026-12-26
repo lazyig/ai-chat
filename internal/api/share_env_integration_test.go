@@ -99,7 +99,7 @@ type guestProv struct {
 	caps    provider.Capabilities
 	count   func(req provider.Request) (int, error) // nil: no InputCounter behaviour (returns bytes/4)
 	run     func(ctx context.Context, req provider.Request, ch chan<- provider.Event)
-	fetch   func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error)
+	fetch   func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error)
 	mu      sync.Mutex
 	reqs    []provider.Request
 	streams atomic.Int32
@@ -117,7 +117,7 @@ func (p *guestProv) last() provider.Request {
 	defer p.mu.Unlock()
 	return p.reqs[len(p.reqs)-1]
 }
-func (p *guestProv) FetchFile(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+func (p *guestProv) FetchFile(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 	return p.fetch(ctx, id)
 }
 

@@ -26,7 +26,7 @@ import (
 // (FetchFile) whose download is scripted.
 type fileProvider struct {
 	*scriptProvider
-	fetch   func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error)
+	fetch   func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error)
 	fetches atomic.Int32
 }
 
@@ -34,7 +34,7 @@ func (p *fileProvider) Caps(string) provider.Capabilities {
 	return provider.Capabilities{CodeExecution: true}
 }
 
-func (p *fileProvider) FetchFile(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+func (p *fileProvider) FetchFile(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 	p.fetches.Add(1)
 	return p.fetch(ctx, id)
 }
@@ -73,11 +73,11 @@ func codeTurn(files ...*provider.GeneratedFile) func(ctx context.Context, req pr
 	}
 }
 
-func pngBody(png []byte) func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
-	return func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+func pngBody(png []byte) func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
+	return func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		// The provider claims a misleading name and type: the sniffed type
 		// and its extension win.
-		return io.NopCloser(bytes.NewReader(png)), int64(len(png)), "plot.html", "text/html", nil
+		return io.NopCloser(bytes.NewReader(png)), provider.FileMetadata{Size: int64(len(png)), Name: "plot.html", MIME: "text/html"}, nil
 	}
 }
 
@@ -175,8 +175,8 @@ func TestGeneratedFilesStoredAndPublished(t *testing.T) {
 
 func TestGeneratedFileFailures(t *testing.T) {
 	store := newFakeStore()
-	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}, fetch: func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
-		return nil, 0, "", "", errors.New("download failed")
+	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}, fetch: func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
+		return nil, provider.FileMetadata{}, errors.New("download failed")
 	}}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_bad"})
 	_, ts, st := attachServer(t, store, Options{}, p)
@@ -246,8 +246,8 @@ func TestFinalizingKeepsLeaseDuringSlowDownload(t *testing.T) {
 	const stale = 400 * time.Millisecond
 	var asstID atomic.Value
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
-	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
-		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: 3 * stale}, int64(len(png)), "slow.png", "image/png", nil
+	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
+		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: 3 * stale}, provider.FileMetadata{Size: int64(len(png)), Name: "slow.png", MIME: "image/png"}, nil
 	}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_slow"})
 	_, ts, _ := attachServer(t, store, Options{StaleAfter: stale, LeaseRenew: 50 * time.Millisecond, Heartbeat: 100 * time.Millisecond, LocalWait: 10 * time.Millisecond}, p)
@@ -296,13 +296,13 @@ func TestFinalizingContinuesAfterClientLeaves(t *testing.T) {
 	png := providertest.LabelPNG("BYE", 2)
 	release := make(chan struct{})
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
-	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		select {
 		case <-release:
 		case <-ctx.Done():
-			return nil, 0, "", "", ctx.Err()
+			return nil, provider.FileMetadata{}, ctx.Err()
 		}
-		return io.NopCloser(bytes.NewReader(png)), int64(len(png)), "bye.png", "image/png", nil
+		return io.NopCloser(bytes.NewReader(png)), provider.FileMetadata{Size: int64(len(png)), Name: "bye.png", MIME: "image/png"}, nil
 	}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_bye"})
 	_, ts, st := attachServer(t, store, Options{}, p)
@@ -326,9 +326,9 @@ func TestFinalizingLeaseLostCancelsFiles(t *testing.T) {
 	png := providertest.LabelPNG("LOST", 2)
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
 	cancelled := make(chan struct{})
-	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, int64, string, string, error) {
+	p.fetch = func(ctx context.Context, id string) (io.ReadCloser, provider.FileMetadata, error) {
 		// A body that blocks until the saver is cancelled.
-		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: time.Hour}, int64(len(png)), "lost.png", "image/png", nil
+		return &slowBody{r: bytes.NewReader(png), ctx: ctx, delay: time.Hour}, provider.FileMetadata{Size: int64(len(png)), Name: "lost.png", MIME: "image/png"}, nil
 	}
 	p.run = codeTurn(&provider.GeneratedFile{ProviderFile: "file_lost"})
 	_, ts, st := attachServer(t, store, Options{StaleAfter: time.Second, LeaseRenew: 20 * time.Millisecond}, p)
@@ -361,7 +361,7 @@ func TestPublishAfterLeaseLostRemovesObject(t *testing.T) {
 	store := newFakeStore()
 	png := providertest.LabelPNG("RACE", 2)
 	p := &fileProvider{scriptProvider: &scriptProvider{id: "s"}}
-	p.fetch = func(ctx context.Context, fid string) (io.ReadCloser, int64, string, string, error) {
+	p.fetch = func(ctx context.Context, fid string) (io.ReadCloser, provider.FileMetadata, error) {
 		store.mu.Lock()
 		var id string
 		for mid, m := range store.msgs {
@@ -371,7 +371,7 @@ func TestPublishAfterLeaseLostRemovesObject(t *testing.T) {
 		}
 		store.mu.Unlock()
 		store.expire(id)
-		return io.NopCloser(bytes.NewReader(png)), int64(len(png)), "race.png", "image/png", nil
+		return io.NopCloser(bytes.NewReader(png)), provider.FileMetadata{Size: int64(len(png)), Name: "race.png", MIME: "image/png"}, nil
 	}
 	p.run = func(ctx context.Context, req provider.Request, ch chan<- provider.Event) {
 		ch <- provider.Event{Type: provider.EventDelta, Index: 0, Text: "here"}

@@ -88,7 +88,7 @@ export type Part =
       files?: string[];
       files_failed?: number;
     }
-  | { i: number; type: 'file'; attachment_id: string }
+  | { i: number; type: 'file'; attachment_id: string; sandbox_path?: string }
   // Connectors (MCP): a search for tools, or a call of one. waiting = the
   // owner has to approve it (approval is the id to answer).
   | {
