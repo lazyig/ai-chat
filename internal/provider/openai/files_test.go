@@ -146,3 +146,57 @@ func TestContainerFile(t *testing.T) {
 		t.Fatalf("malformed reference reached upstream: %d calls", calls.Load())
 	}
 }
+
+func TestContainerFileSize(t *testing.T) {
+	const payload = "a,b\n1"
+	const endpoint = "/containers/cntr_123/files/cfile_abc"
+	for _, tc := range []struct {
+		name, metadataBytes, wantError string
+		chunked                        bool
+	}{
+		{name: "null", metadataBytes: `,"bytes":null`},
+		{name: "missing"},
+		{name: "mismatch", metadataBytes: `,"bytes":0`, wantError: "container file size mismatch"},
+		{name: "negative", metadataBytes: `,"bytes":-1`, wantError: "invalid container file metadata"},
+		{name: "unknown", metadataBytes: `,"bytes":null`, chunked: true, wantError: "container file size is unknown"},
+		{name: "metadata only", metadataBytes: `,"bytes":5`, chunked: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case endpoint:
+					fmt.Fprintf(w, `{"id":"cfile_abc","container_id":"cntr_123"%s}`, tc.metadataBytes)
+				case endpoint + "/content":
+					if tc.chunked {
+						w.(http.Flusher).Flush()
+					} else {
+						w.Header().Set("Content-Length", "5")
+					}
+					fmt.Fprint(w, payload)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			p := New(Options{APIKey: "test-key", BaseURL: server.URL})
+			body, meta, err := p.FetchFile(context.Background(), "cntr_123:cfile_abc")
+			if body != nil {
+				defer body.Close()
+			}
+			if tc.wantError != "" {
+				var upstream *provider.Error
+				if body != nil || !errors.As(err, &upstream) || upstream.Detail != tc.wantError {
+					t.Fatalf("body = %v, error = %v, want %q", body, err, tc.wantError)
+				}
+				return
+			}
+			if err != nil || body == nil {
+				t.Fatalf("fetch: body = %v, error = %v", body, err)
+			}
+			got, err := io.ReadAll(body)
+			if err != nil || string(got) != payload || meta.Size != int64(len(payload)) {
+				t.Fatalf("file = %q, size = %d, error = %v", got, meta.Size, err)
+			}
+		})
+	}
+}
